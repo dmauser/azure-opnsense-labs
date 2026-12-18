@@ -13,13 +13,13 @@ location=westus3
 rg=lab-opn-branch
 branchname=branch1
 username=azureuser
-password="Msft123Msft123" #Please change your password
+read -s -p "Enter the VM and OPNsense root password: " password; echo # never hard-code it
 vmsize=Standard_DS1_v2 #VM Size
-mypip=$(curl -4 ifconfig.io -s) #Replace with your home Public IP in case you run this over Cloudshell
+mypip=$(curl -4 -s --max-time 10 ifconfig.io) #Replace with your home Public IP in case you run this over Cloudshell
+[[ -z "$mypip" ]] && echo "Set mypip to your public IP before continuing: the HTTPS rule must not allow any source."
 vmsubnetprefix=192.168.100.0/28
 
 ######### OPNsense SD-WAN parameters
-ShellScriptName=configureopnsense.sh
 scenarioOption="TwoNics"
 virtualMachineSize=Standard_DS1_v2
 virtualNetworkName=$branchname-vnet
@@ -46,14 +46,14 @@ echo "Deploying OPNsense NVA1 on the $branchname"
 nva1=$branchname-nvalb1
 az deployment group create --name $branchname-nvalb1 --resource-group $rg \
 --template-uri "https://raw.githubusercontent.com/dmauser/opnazure/master/ARM/main.json" \
---parameters scenarioOption=$scenarioOption virtualMachineName=$nva1 virtualMachineSize=$virtualMachineSize existingvirtualNetwork=$existingvirtualNetwork VNETAddress="[\"$VNETAddress\"]" virtualNetworkName=$virtualNetworkName UntrustedSubnetCIDR=$UntrustedSubnetCIDR TrustedSubnetCIDR=$TrustedSubnetCIDR existingUntrustedSubnetName=$existingUntrustedSubnetName existingTrustedSubnetName=$existingTrustedSubnetName Location=$location \
+--parameters scenarioOption=$scenarioOption virtualMachineName=$nva1 virtualMachineSize=$virtualMachineSize existingvirtualNetwork=$existingvirtualNetwork VNETAddress="[\"$VNETAddress\"]" virtualNetworkName=$virtualNetworkName UntrustedSubnetCIDR=$UntrustedSubnetCIDR TrustedSubnetCIDR=$TrustedSubnetCIDR existingUntrustedSubnetName=$existingUntrustedSubnetName existingTrustedSubnetName=$existingTrustedSubnetName Location=$location OpnSensePassword="$password" \
 --no-wait
 
 nva2=$branchname-nvalb2
 echo "Deploying OPNsense NVA2 on the $branchname"
 az deployment group create --name $branchname-nvalb2 --resource-group $rg \
 --template-uri "https://raw.githubusercontent.com/dmauser/opnazure/master/ARM/main.json" \
---parameters scenarioOption=$scenarioOption virtualMachineName=$nva2 virtualMachineSize=$virtualMachineSize existingvirtualNetwork=$existingvirtualNetwork VNETAddress="[\"$VNETAddress\"]" virtualNetworkName=$virtualNetworkName UntrustedSubnetCIDR=$UntrustedSubnetCIDR TrustedSubnetCIDR=$TrustedSubnetCIDR existingUntrustedSubnetName=$existingUntrustedSubnetName existingTrustedSubnetName=$existingTrustedSubnetName Location=$location \
+--parameters scenarioOption=$scenarioOption virtualMachineName=$nva2 virtualMachineSize=$virtualMachineSize existingvirtualNetwork=$existingvirtualNetwork VNETAddress="[\"$VNETAddress\"]" virtualNetworkName=$virtualNetworkName UntrustedSubnetCIDR=$UntrustedSubnetCIDR TrustedSubnetCIDR=$TrustedSubnetCIDR existingUntrustedSubnetName=$existingUntrustedSubnetName existingTrustedSubnetName=$existingTrustedSubnetName Location=$location OpnSensePassword="$password" \
 --no-wait
 
 echo Adjusting OPNsense SD-WAN
@@ -117,7 +117,7 @@ do
 done
 
 echo Creating Branch VMs...
-az vm create -n branch-vm1  -g $rg --image Ubuntu2204 --public-ip-sku Standard --size $vmsize -l $location --subnet main --vnet-name $branchname-vnet --admin-username $username --admin-password $password --nsg "" --no-wait
+az vm create -n branch-vm1  -g $rg --image Ubuntu2204 --public-ip-sku Standard --size $vmsize -l $location --subnet main --vnet-name $branchname-vnet --admin-username $username --admin-password "$password" --nsg "" --no-wait
 
 # UDR to reach Azure
 nvalbip=$(az network lb show -g $rg -n $branchname-nvalb --query frontendIPConfigurations[0].privateIPAddress -o tsv)

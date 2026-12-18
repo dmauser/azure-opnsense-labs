@@ -1,7 +1,11 @@
 #!/bin/bash
 # Parameters
 rg="lab-wg-nva" # Define your resource group
-mypip=$(curl -4 ifconfig.io -s) # Captures your local Public IP for NSG rules
+mypip=$(curl -4 -s --max-time 10 ifconfig.io || true) # Your public IP, used to restrict the OPNsense web UI
+if [[ -z "$mypip" ]]; then
+  echo "Error: Could not determine your public IP. Set mypip in this script to the address you browse from." >&2
+  exit 1
+fi
 branchname="az-wg"
 # Prompt for location
 read -p "Enter the location (default: westus3): " location
@@ -25,7 +29,6 @@ while true; do
 done
 
 # Deploy OPNsense NVA
-ShellScriptName="configureopnsense.sh"
 scenarioOption="TwoNics"
 virtualMachineSize="Standard_DS1_v2"
 virtualMachineName="$branchname-opnnva"
@@ -74,7 +77,6 @@ az network vnet subnet create -g $rg --vnet-name $virtualNetworkName --name $exi
 
 # Deploy OPNsense VM
 echo "Deploying OPNsense NVA on $branchname"
-az vm image terms accept --urn thefreebsdfoundation:freebsd-14_1:14_1-release-amd64-gen2-zfs:14.1.0 -o none
 az deployment group create --name "$branchname-nva-$RANDOM" --resource-group $rg \
   --template-uri "https://raw.githubusercontent.com/dmauser/opnazure/master/ARM/main.json" \
   --parameters scenarioOption=$scenarioOption virtualMachineName=$virtualMachineName \
@@ -82,7 +84,7 @@ az deployment group create --name "$branchname-nva-$RANDOM" --resource-group $rg
   VNETAddress="[\"$VNETAddress\"]" virtualNetworkName=$virtualNetworkName \
   UntrustedSubnetCIDR=$UntrustedSubnetCIDR TrustedSubnetCIDR=$TrustedSubnetCIDR \
   existingUntrustedSubnetName=$existingUntrustedSubnetName existingTrustedSubnetName=$existingTrustedSubnetName \
-  Location=$location --no-wait
+  Location=$location OpnSensePassword="$password" --no-wait
 
 # Wait for Trusted NIC to exist
 echo "Waiting for OPNSense trusted NIC to exist..."
@@ -103,13 +105,13 @@ az network nsg rule create \
   -n 'allow-https' \
   --direction Inbound \
   --priority 300 \
-  --source-address-prefixes '*' \
+  --source-address-prefixes "$mypip" \
   --source-port-ranges '*' \
   --destination-address-prefixes '*' \
   --destination-port-ranges 443 \
   --access Allow \
   --protocol Tcp \
-  --description "Allow inbound HTTPs" \
+  --description "Allow inbound HTTPS from the deployer IP only" \
   --output none
 
 az network nsg rule create \
@@ -162,29 +164,6 @@ az network vnet subnet update \
   --name trusted \
   --vnet-name $branchname-vnet \
   --network-security-group $branchname-nva-nsg \
-  -o none
-
-# Add UDP 500 and 4500 rules to the default NSG
-az network nsg rule create \
-  -g $rg \
-  --nsg-name "$branchname-nva-nsg" \
-  -n "allow-udp500" \
-  --priority 330 \
-  --destination-port-ranges 500 \
-  --direction Inbound \
-  --access Allow \
-  --protocol Udp \
-  -o none
-
-az network nsg rule create \
-  -g $rg \
-  --nsg-name "$branchname-nva-nsg" \
-  -n "allow-udp4500" \
-  --priority 340 \
-  --destination-port-ranges 4500 \
-  --direction Inbound \
-  --access Allow \
-  --protocol Udp \
   -o none
 
 # Create UDR and associate it with the subnet

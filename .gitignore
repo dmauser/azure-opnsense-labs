@@ -1,0 +1,8 @@
+# Generated OPNsense configs: they hold the IPsec shared key and the root password hash
+hs-vpn-aa/config-OPNsense.xml
+**/config-OPNsense*.xml
+!**/config-vpn-template.xml
+
+# WireGuard client configs and keys
+*.conf
+wg-keys-*/

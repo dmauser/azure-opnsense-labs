@@ -28,8 +28,8 @@ fi
 # Capture local public IP for NSG rules
 mypip=$(curl -4 -s --max-time 10 ifconfig.io) || true
 if [[ -z "$mypip" ]]; then
-    echo "Warning: Could not determine local public IP. HTTPS NSG rule will allow any source." >&2
-    mypip="*"
+    echo "Error: Could not determine your public IP. Set mypip in this script to the address you browse from." >&2
+    exit 1
 fi
 
 # Prompt for credentials if not already set (allows sourcing from 1hub-deploy.sh)
@@ -111,7 +111,6 @@ az network vnet subnet create -g "$rg" --vnet-name "$virtualNetworkName" --name 
 
 # Deploy OPNsense VM
 echo "Deploying OPNsense NVA on $branchname..."
-az vm image terms accept --urn thefreebsdfoundation:freebsd-14_1:14_1-release-amd64-gen2-zfs:14.1.0 -o none
 az deployment group create --name "$branchname-nva-$RANDOM" --resource-group "$rg" \
     --template-uri "https://raw.githubusercontent.com/dmauser/opnazure/master/ARM/main.json" \
     --parameters scenarioOption="$scenarioOption" virtualMachineName="$virtualMachineName" \
@@ -119,7 +118,7 @@ az deployment group create --name "$branchname-nva-$RANDOM" --resource-group "$r
     VNETAddress="[\"$VNETAddress\"]" virtualNetworkName="$virtualNetworkName" \
     UntrustedSubnetCIDR="$UntrustedSubnetCIDR" TrustedSubnetCIDR="$TrustedSubnetCIDR" \
     existingUntrustedSubnetName="$existingUntrustedSubnetName" existingTrustedSubnetName="$existingTrustedSubnetName" \
-    Location="$location" --no-wait -o none
+    Location="$location" OpnSensePassword="$password" --no-wait -o none
 
 # Wait for Trusted NIC to be created
 echo "Waiting for OPNsense trusted NIC to be created..."

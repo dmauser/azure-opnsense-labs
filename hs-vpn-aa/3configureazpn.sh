@@ -5,7 +5,6 @@ set -euo pipefail
 rg="lab-vng-opn"
 branchname="branch1"
 branchasn="65100"
-sharedkey="abc123"   # WARNING: change this to a strong secret before using in production
 max_wait_minutes=30  # Maximum minutes to wait for each polling loop
 
 # Verify Azure CLI is available
@@ -14,8 +13,15 @@ if ! command -v az &>/dev/null; then
     exit 1
 fi
 
-if [[ "$sharedkey" == "abc123" ]]; then
-    echo "Warning: Using default shared key 'abc123'. Set a strong shared key before deploying." >&2
+# IPsec shared key: set VPN_PSK to use your own, otherwise a random 32-character key is generated.
+# 4generate-configxml.sh reads it back from the connection, so you never need to copy it.
+sharedkey="${VPN_PSK:-}"
+if [[ -z "$sharedkey" ]]; then
+    sharedkey=$(LC_ALL=C tr -dc 'A-Za-z0-9' </dev/urandom | head -c 32 || true)
+fi
+if [[ ${#sharedkey} -lt 16 ]]; then
+    echo "Error: The shared key must be at least 16 characters." >&2
+    exit 1
 fi
 
 # Derive location from the resource group

@@ -94,7 +94,9 @@ This script deploys the OPNsense Network Virtual Appliance with the following co
 
 The script will prompt you for:
 - Azure region (default: westus3)
-- Username and password for VM access
+- Username and password for VM access. The same password becomes the OPNsense `root` password, so the firewall never runs with the default `opnsense` password.
+
+> 🔒 The NSG allows the OPNsense web UI (HTTPS 443) only from the public IP of the machine that runs the script. If you run it in Cloud Shell, set `mypip` at the top of the script to the address you browse from.
 
 ```bash
 curl -sSL -o 1nva-deploy.sh https://raw.githubusercontent.com/dmauser/azure-opnsense-labs/main/wireguard/1nva-deploy.sh
@@ -222,7 +224,7 @@ Example:
 ```bash
 ifconfig wg0 # it displays the WireGuard interface
 ping 10.10.10.1 -c 5 # That is the OPNsense WireGuard interface IP
-ping 192.169.100.4 -c 5 # That is the az-wg-vm1 client which on the OPNsense side.
+ping 192.168.100.4 -c 5 # That is the az-wg-vm1 client which on the OPNsense side.
 sudo wg show # It displays the WireGuard interface and connection status
 ```
 
@@ -267,7 +269,7 @@ az account set --subscription "your-subscription-id"
 **Problem:** Unable to connect to OPNsense management interface
 **Solution:**
 1. Verify public IP assignment: Azure Portal → Virtual Machines → OPNsense VM → Networking
-2. Check NSG rules allow HTTPS (443) access
+2. Check the `allow-https` NSG rule allows your current public IP (your IP may have changed since deployment)
 3. Connect via Azure Serial Console if web access fails
 
 #### WireGuard Interface Not Starting
@@ -348,10 +350,10 @@ ip route show
 az vm show -g lab-wg-nva -n az-wg-opnnva --query "powerState"
 
 # View NSG rules
-az network nsg show -g lab-wg-nva -n az-wg-nsg-untrusted
+az network nsg show -g lab-wg-nva -n az-wg-nva-nsg
 
 # Check public IP
-az network public-ip show -g lab-wg-nva -n az-wg-opnnva-untrusted-pip --query "ipAddress"
+az network public-ip show -g lab-wg-nva -n az-wg-opnnva-PublicIP --query "ipAddress"
 ```
 
 ### Common Error Messages

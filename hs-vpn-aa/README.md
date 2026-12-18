@@ -43,7 +43,7 @@ az account show --output table
 Make the scripts executable before running them:
 
 ```bash
-chmod +x 1hub-deploy.sh 2branch-deploy.sh 3configureazpn.sh
+chmod +x 1hub-deploy.sh 2branch-deploy.sh 3configureazpn.sh 4generate-configxml.sh
 ```
 
 ---
@@ -52,13 +52,15 @@ chmod +x 1hub-deploy.sh 2branch-deploy.sh 3configureazpn.sh
 
 ![](./media/network-diagram.png)
 
-The lab consists of three main scripts to deploy the hub and spoke and also the branch network with OPNSense:
+The lab consists of four scripts to deploy the hub and spoke and the branch network with OPNsense, then configure the VPN:
 
 1. **`1hub-deploy.sh`**: Deploys Azure resources for the hub network, including VNet, subnets, and Virtual Network Gateway (VNG). There is a Linux VM on each VNet (Hub, Spoke1, and Spoke2).
 
 2. **`2branch-deploy.sh`**: Deploys Azure resources for the branch network, including the VNet, subnets, and an OPNsense firewall appliance.
 
-3. **`3configureazpn.sh`**: Configures the VPN connection between the Azure VNG in the hub and the OPNsense firewall in the branch.
+3. **`3configureazpn.sh`**: Configures the VPN connection between the Azure VNG in the hub and the OPNsense firewall in the branch. It generates a random 32-character IPsec shared key, or uses yours if you set `VPN_PSK` before running it.
+
+4. **`4generate-configxml.sh`**: Builds `config-OPNsense.xml` from `config-vpn-template.xml`. It fills in the gateway and OPNsense public IPs, reads the shared key back from the Azure connection, and asks for the OPNsense root password, which it stores only as a hash.
 
 ---
 
@@ -98,9 +100,16 @@ The lab consists of three main scripts to deploy the hub and spoke and also the 
 
 ## OPNsense configuration
 
-### Reviewing `config-OPNSense.xml`
+### Security notes
 
-The `config-OPNSense.xml` file contains the exported configuration for the OPNSense firewall used in this lab. Key changes and settings include:
+- **OPNsense root password:** `2branch-deploy.sh` passes the password you enter to the OPNsense template, so the firewall never runs with the default `opnsense` password.
+- **Web UI access:** the NSG allows HTTPS (443) only from the public IP of the machine that runs `2branch-deploy.sh`. If you run it in Cloud Shell, that is Cloud Shell's IP: set `mypip` in the script to the address you browse from.
+- **Generated config:** `config-OPNsense.xml` holds the IPsec shared key and the root password hash. It is git-ignored: never commit it, and delete it after the import.
+- **Certificates:** the template carries no certificates or private keys. OPNsense creates its own self-signed web UI certificate.
+
+### Reviewing `config-vpn-template.xml`
+
+The `config-vpn-template.xml` file is the OPNsense configuration used in this lab, with placeholders for the IPs, the shared key and the root password hash. Run `4generate-configxml.sh` to produce `config-OPNsense.xml` from it. Key changes and settings include:
 
 - **Interfaces:** Configuration of WAN and LAN interfaces, as well as additional interfaces for VTI (Virtual Tunnel Interface) to support IPsec VPN tunnels.
 - **IPsec:** Definition of two IPsec phase 1 and phase 2 entries, each corresponding to a tunnel to the Azure VPN Gateway. These entries specify the peer IP addresses, authentication methods, encryption algorithms, and use of VTI mode.
@@ -108,4 +117,4 @@ The `config-OPNSense.xml` file contains the exported configuration for the OPNSe
 - **Firewall Rules:** Rules are added to allow IPsec and BGP traffic on the relevant interfaces, ensuring connectivity between Azure and the branch.
 - **Loopback Interface:** A loopback interface is configured and used as the BGP router ID, which is a best practice for stable BGP sessions.
 
-You can review or import this file in the OPNsense web UI under System > Configuration > Backup & Restore to apply the lab settings.
+Import the generated `config-OPNsense.xml` in the OPNsense web UI under System > Configuration > Backup & Restore to apply the lab settings. Importing replaces the whole configuration, including the root account: sign in again with the password you gave `4generate-configxml.sh`.
