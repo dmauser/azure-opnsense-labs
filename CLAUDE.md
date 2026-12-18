@@ -1,0 +1,56 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+## What this repo is
+
+Hands-on Azure + OPNsense networking labs. The goal is **learn by doing**. Each top-level folder (`hs-vpn-aa/`, `wireguard/`, `branch/`) is a self-contained lab: numbered bash scripts that call the Azure CLI, a README that walks the learner through it, and diagrams and screenshots in `media/`. There's no build system, no package manager and no test suite. "Running" a lab means deploying real, billable Azure resources.
+
+## Rules for every lab
+
+When you create or update a lab, follow [CONTRIBUTING.md](CONTRIBUTING.md) and start from [docs/lab-template.md](docs/lab-template.md):
+
+- **README sections, in this order:** objectives, why it matters, architecture, key concepts, prerequisites, cost, steps (each ending with a ✅ checkpoint and its expected output), validation, troubleshooting, cleanup, challenges, references.
+- **References:** public docs only (Microsoft Learn, docs.opnsense.org, RFCs, vendor docs). Check that each link resolves. Check Azure facts (SKUs, retirements, limits) against Microsoft Learn.
+- **Security:**
+  - Keep secrets and real IPs out of the repo.
+  - NSG rules for HTTPS or SSH allow only the deployer IP (`mypip`). Fail if it can't be detected; never fall back to `*`.
+  - Always pass the learner's password as `OpnSensePassword` to the OPNsense template.
+  - Every lab needs a cleanup script.
+- **Catalog:** add or update the lab in the root `README.md` catalog table.
+- **Don't rename lab folders or scripts.** READMEs and external blog posts download scripts by raw GitHub URL, for example `wireguard/script/wfconfig.sh`.
+
+## Checking changes
+
+Nothing runs offline beyond syntax and lint checks:
+
+```bash
+bash -n path/to/script.sh                    # syntax check one script
+for f in */*.sh */script/*.sh; do bash -n "$f" || echo "FAIL $f"; done
+shellcheck */*.sh                            # not installed locally; use it if available
+git grep -nE "abc123|<prv>|\\\$2[aby]\\\$"   # leaked shared keys, private keys or password hashes
+```
+
+`.azcli` files (for example `branch/deploy.azcli`, `hs-vpn-aa/validation.azcli`) are run section by section, not end to end, so `bash -n` doesn't fully apply to them. End-to-end verification needs an Azure subscription: run the numbered scripts in order and the lab's `validation.azcli` or checkpoint commands.
+
+Shell scripts must keep LF line endings (`.gitattributes` enforces `*.sh eol=lf`). Markdown and XML files are stored with CRLF in the working tree; preserve the existing line endings when you edit them with scripts.
+
+## Architecture: what spans multiple files
+
+**External templates the labs depend on** (other repos, fetched by raw URL at deploy time):
+
+- `dmauser/opnazure` (`ARM/main.json`) deploys OPNsense. It currently installs OPNsense 26.7 on FreeBSD 15.1 (publisher `freebsd`) and accepts the Marketplace terms itself (`AcceptFreeBSDTerms`, which needs subscription-scope rights). Labs call it with `scenarioOption=TwoNics`, `existingvirtualNetwork=existing` and `OpnSensePassword`. Its naming is a contract the labs rely on: `<vm>-PublicIP`, `<vm>-Trusted-NIC`, `<vm>-Untrusted-NIC`, and a nested deployment `<vm>-TwoNics`. If opnazure changes a name, `az network nic`/`public-ip show` calls in the lab scripts break.
+- `dmauser/azure-hub-spoke-base-lab` (`azuredeployv6.json` plus its remote `parameters.json`) deploys the hub and spokes for `hs-vpn-aa`. It creates the deployment `Hub1-<location>` (which later scripts poll), the NSG `<location>-default-nsg` (which `2branch-deploy.sh` reuses), and an active/active gateway with APIPA BGP addresses 169.254.21.1 and .2. It still uses `VpnGw1`, which Azure no longer lets you create (known issue, fixed upstream only). The local `hs-vpn-aa/parameters.json` isn't used.
+- `dmauser/azure-vm-net-tools` installs troubleshooting tools on Ubuntu VMs through a custom script extension.
+
+**Script conventions:** resource group, branch name and CIDRs are variables at the top of each script, and later scripts in a lab repeat them. Keep them in sync across the numbered scripts. Scripts use `set -euo pipefail`, check that `az` exists, prompt for location, username and password, poll with timeouts, and print the elapsed time. The WireGuard and branch scripts predate some of these conventions.
+
+**hs-vpn-aa secret flow:**
+
+1. `3configureazpn.sh` generates a random IPsec shared key, or takes `VPN_PSK`, and sets it on the Azure connection `azure-to-<branch>-conn`.
+2. `4generate-configxml.sh` reads the key back with `az network vpn-connection shared-key show`. It hashes the root password (Python `bcrypt`, then `htpasswd`, then `openssl passwd -6`) and fills `config-vpn-template.xml`.
+3. That produces the git-ignored `config-OPNsense.xml`, which the learner imports in the OPNsense web UI.
+
+The template's placeholders are `a.a.a.a` and `b.b.b.b` (gateway instance IPs), `c.c.c.c` (OPNsense public IP), `__VPN_PSK__` and `__ROOT_PASSWORD_HASH__`. The template has no certificates on purpose: OPNsense creates its own. BGP in that config needs the `os-frr` plugin installed first.
+
+**Addressing reused across labs:** every lab's OPNsense VNet is `192.168.100.0/24`, so labs must not share a resource group or be peered together. Azure-side BGP is ASN 65515; the `hs-vpn-aa` branch is ASN 65100 with loopback peer 169.254.0.1 and VTIs 169.254.0.2/.3.
