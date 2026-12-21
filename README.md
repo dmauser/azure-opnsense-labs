@@ -33,6 +33,79 @@ flowchart LR
 
 New to network virtual appliances? Start with **WireGuard**: it teaches how traffic reaches a firewall VM in Azure. Then pick the topic you need next.
 
+## OPNsense in other labs
+
+OPNsense also appears in labs that live in topic repositories: Virtual WAN, hub and spoke, ExpressRoute, Route Server, DNS and Gateway Load Balancer. They stay in those repositories, because blog posts and READMEs download their scripts by URL, and they're listed here so you can find them all from one place.
+
+These labs were written before OPNsense 26.7 on FreeBSD 15.1 and the conventions in [CONTRIBUTING.md](CONTRIBUTING.md). None of them has been verified against the current versions yet, so each one is marked ⚠️ until it has been deployed end to end. The **Known issues** column lists what a code scan found; an empty cell only means the scan found nothing specific.
+
+Issues that affect almost all of them:
+
+- They use hard-coded shared keys and passwords instead of prompting for them.
+- Except for the Gateway Load Balancer lab, they don't pass `OpnSensePassword`, so OPNsense keeps the template's default password. Change it on first sign-in.
+- Labs that build their hub from [azure-hub-spoke-base-lab](https://github.com/dmauser/azure-hub-spoke-base-lab) (marked *base hub*) fail to create the VPN gateway until that template defaults to `VpnGw1AZ` ([dmauser/azure-hub-spoke-base-lab#1](https://github.com/dmauser/azure-hub-spoke-base-lab/pull/1)).
+
+**Status:** ✅ verified with OPNsense 26.7 · ⚠️ not verified yet · 🗄️ archived
+
+### Virtual WAN ([dmauser/azure-virtualwan](https://github.com/dmauser/azure-virtualwan))
+
+| Lab | Status | Known issues |
+|---|:---:|---|
+| [Any-to-any](https://github.com/dmauser/azure-virtualwan/tree/main/any-to-any) | ⚠️ | Ships its own OPNsense bootstrap script |
+| [Forced tunneling over ExpressRoute](https://github.com/dmauser/azure-virtualwan/tree/main/ft-wan) | ⚠️ | |
+| [Route traffic through an NVA spoke](https://github.com/dmauser/azure-virtualwan/tree/main/inter-region-nva) | ⚠️ | Ships its own OPNsense bootstrap script |
+| [Route through an NVA spoke (static routes)](https://github.com/dmauser/azure-virtualwan/tree/main/inter-region-nva-srp) | ⚠️ | |
+| [Route through an NVA spoke with BGP peering](https://github.com/dmauser/azure-virtualwan/tree/main/inter-region-nvabgp) | ⚠️ | |
+| [Inter-region transit with BGP](https://github.com/dmauser/azure-virtualwan/tree/main/inter-region-transitbgp) | ⚠️ | *Base hub*; no README |
+| [IPsec VPN with NAT over ExpressRoute](https://github.com/dmauser/azure-virtualwan/tree/main/natvpn-over-er) | ⚠️ | Its own bootstrap script pins OPNsense 22.7 |
+| [Secured hubs: multi-hub](https://github.com/dmauser/azure-virtualwan/tree/main/svh-multi-hub) | ⚠️ | No README |
+| [Secured hubs: routing intent with BGP](https://github.com/dmauser/azure-virtualwan/tree/main/svh-ri-bgp) | ⚠️ | No README |
+| [Secured hubs: routing intent, inter-region](https://github.com/dmauser/azure-virtualwan/tree/main/svh-ri-inter-region) | ⚠️ | |
+| [Unified lab builder](https://github.com/dmauser/azure-virtualwan/tree/main/unified-lab) | ⚠️ | |
+| [IPsec VPN over ExpressRoute](https://github.com/dmauser/azure-virtualwan/tree/main/vpn-over-er) | ⚠️ | Ships its own OPNsense bootstrap script |
+| [VRF scenarios](https://github.com/dmauser/azure-virtualwan/tree/main/vrf-vwan) | ⚠️ | |
+
+### Hub and spoke ([dmauser/azure-hub-spoke](https://github.com/dmauser/azure-hub-spoke))
+
+| Lab | Status | Known issues |
+|---|:---:|---|
+| [Hub with a DMZ firewall](https://github.com/dmauser/azure-hub-spoke/tree/main/hub-dmz-fw) | ⚠️ | *Base hub*; no README |
+| [Second tunnel through OPNsense WAN2](https://github.com/dmauser/azure-hub-spoke/tree/main/hub-ervpn-transit-opn) | ⚠️ | *Base hub* |
+| [Hub and spoke with on-premises over ExpressRoute](https://github.com/dmauser/azure-hub-spoke/tree/main/hubspk-onprem-er-azure) | ⚠️ | *Base hub* |
+| [Multi-region ExpressRoute with Route Server](https://github.com/dmauser/azure-hub-spoke/tree/main/multi-region-er-ars) | ⚠️ | *Base hub*; also sets `VpnGw1` directly |
+| [SD-WAN inspection with Route Server and UDRs](https://github.com/dmauser/azure-hub-spoke/tree/main/sd-wan-inspection) | ⚠️ | *Base hub* |
+| [Vendor VNet with Route Server](https://github.com/dmauser/azure-hub-spoke/tree/main/vendor-vnet-ars) | ⚠️ | *Base hub* |
+| [VNet with Route Server, ExpressRoute and OPNsense](https://github.com/dmauser/azure-hub-spoke/tree/main/vnet-ars-er-opn) | ⚠️ | *Base hub*; no README |
+| [IPsec over ExpressRoute and Route Server route preference](https://github.com/dmauser/azure-hub-spoke/tree/main/vpner-hub-spoke) | ⚠️ | *Base hub*; ships its own bootstrap scripts |
+
+### ExpressRoute ([dmauser/azure-expressroute](https://github.com/dmauser/azure-expressroute))
+
+| Lab | Status | Known issues |
+|---|:---:|---|
+| [BGP over BGP across ExpressRoute](https://github.com/dmauser/azure-expressroute/tree/main/er-bgp-over-bgp) | ⚠️ | *Base hub*; no README |
+| [Transit between ExpressRoute circuits](https://github.com/dmauser/azure-expressroute/tree/main/er-to-er-transit) | ⚠️ | *Base hub*; one script calls an opnazure template that no longer exists |
+| [IPsec over ExpressRoute](https://github.com/dmauser/azure-expressroute/tree/main/ipsec-over-er) | ⚠️ | *Base hub*; no README |
+
+### Route Server, DNS and Gateway Load Balancer
+
+| Lab | Repo | Status | Known issues |
+|---|---|:---:|---|
+| [SD-WAN with Azure Route Server](https://github.com/dmauser/azure-routeserver/tree/main/ars-sdwan-er) | azure-routeserver | ⚠️ | *Base hub* |
+| [DNS Private Resolver behind firewalls](https://github.com/dmauser/azure-dns-private-resolver/tree/main/adr-fw-lab) | azure-dns-private-resolver | ⚠️ | No README |
+| [DNS Private Resolver with VNet UDRs](https://github.com/dmauser/azure-dns-private-resolver/tree/main/adr-vnet-udr-scenario) | azure-dns-private-resolver | ⚠️ | No README |
+| [Gateway Load Balancer with an OPNsense HA pair](https://github.com/dmauser/azure-gateway-lb) | azure-gateway-lb | ⚠️ | Recently updated for FreeBSD 15.1; passes `OpnSensePassword` |
+
+### Older labs ([dmauser/Lab](https://github.com/dmauser/Lab))
+
+| Lab | Status | Known issues |
+|---|:---:|---|
+| [Forced tunneling through active/active OPNsense with Route Server (ExpressRoute)](https://github.com/dmauser/Lab/tree/master/RS-AA-OPNsense-ForceTunnel-ER) | ⚠️ | Calls an opnazure template that no longer exists |
+| [Forced tunneling through active/active OPNsense with Route Server (VPN)](https://github.com/dmauser/Lab/tree/master/RS-AA-OPNsense-ForceTunnel-VPN) | ⚠️ | |
+| [Private Link Service for on-premises workloads behind a firewall](https://github.com/dmauser/Lab/tree/master/PLS-for-onprem-workloads-firewall) | ⚠️ | Calls an opnazure template that no longer exists |
+| [Migrating a spoke VNet to a Virtual WAN hub](https://github.com/dmauser/Lab/tree/master/vWAN-spoke-vnet-sample-migration-script) | ⚠️ | Sets `VpnGw1` directly |
+
+To bring one of these labs up to date, apply the same rules as the labs in this repository: deploy OPNsense from opnazure's `ARM/main.json` (`scenarioOption` `TwoNics` or `Active-Active`), drop the lab's own copy of the bootstrap script, pass `OpnSensePassword`, prompt for shared keys, and use `VpnGw1AZ` or higher. Then deploy it end to end and change its status here.
+
 ## Before you start
 
 You need these for every lab:
@@ -55,7 +128,7 @@ chmod +x *.sh
 
 - **OPNsense in Azure** comes from [dmauser/opnazure](https://github.com/dmauser/opnazure). It starts a FreeBSD 15.1 Marketplace image and converts it to OPNsense 26.7, preconfigured for Azure (two NICs, gateways, Azure agent).
 - **The Azure hub and spoke** comes from [dmauser/azure-hub-spoke-base-lab](https://github.com/dmauser/azure-hub-spoke-base-lab).
-- **Test VMs** get troubleshooting tools (traceroute, iperf3, hping3 and others) from [dmauser/azure-vm-net-tools](https://github.com/dmauser/azure-vm-net-tools).
+- **Test VMs** are plain Ubuntu. The labs don't install extra tools on them, because a VM behind OPNsense has no internet until you configure the firewall. Built-in tools such as `ping`, `tracepath` and `curl` cover the checkpoints.
 - **Scripts** are plain Azure CLI in bash, numbered in the order you run them, so you can read every command before you run it.
 
 ## Cost and safety
