@@ -20,8 +20,22 @@ Most enterprise networks in Azure are hybrid: a hub VNet connected to branches a
 | [**Active/Active VPN Gateway with BGP**](hs-vpn-aa/) | Hub and spoke in Azure, connected to an OPNsense branch over two IPsec tunnels | Active/active gateways, route-based (VTI) IPsec, BGP over APIPA, route propagation | 300 | ~90 min | ~$0.64/h |
 | [**WireGuard remote access**](wireguard/) | OPNsense in Azure as a WireGuard server, with Linux clients | WireGuard keys and peers, tunnel addressing, NVA routing with UDRs, firewall rules | 200 | ~60 min | ~$0.21/h |
 | [**OPNsense pair behind an internal load balancer**](branch/) | Two OPNsense firewalls behind an Azure Standard Load Balancer with HA ports | NVA high availability, HA ports, health probes, symmetric routing | 300 | ~45 min | ~$0.26/h |
+| [**Gateway Load Balancer with an OPNsense HA pair**](https://github.com/dmauser/azure-gateway-lb)† | A public app whose traffic is chained through two active-active OPNsense firewalls by a Gateway Load Balancer | GLB chaining, VXLAN tunnels, transparent NVA insertion, HA config sync, IDS/IPS | 300 | ~90 min | ~$0.19/h‡ |
 
 \* Approximate pay-as-you-go cost in West US 3, checked December 2026. Prices change: check the [Azure pricing calculator](https://azure.microsoft.com/pricing/calculator/).
+† Lives in its own repository. Its update to these conventions is in [dmauser/azure-gateway-lb#9](https://github.com/dmauser/azure-gateway-lb/pull/9) until that's merged.
+‡ West US 2, the lab's default region.
+
+### Roadmap
+
+The labs listed in [OPNsense in other labs](#opnsense-in-other-labs) are being brought to OPNsense 26.7 and the conventions in [CONTRIBUTING.md](CONTRIBUTING.md), one at a time. Each lab is deployed end to end and reviewed, then it joins the catalog above and the learning path, and its row in the other-labs list records the major changes.
+
+Done so far: **Gateway Load Balancer with an OPNsense HA pair** (December 2026), now in the catalog.
+
+| Next up | Repo | What it adds to the path | Status |
+|---|---|---|---|
+| [Virtual WAN labs](https://github.com/dmauser/azure-virtualwan) (13) | azure-virtualwan | NVAs in Virtual WAN: spokes, routing intent, BGP peering, VPN over ExpressRoute | ⏳ Waiting on an opnazure update |
+| Hub and spoke, ExpressRoute, Route Server and DNS labs | several | Hybrid routing with Route Server and ExpressRoute | ⏳ Planned |
 
 ### Suggested learning path
 
@@ -29,21 +43,24 @@ Most enterprise networks in Azure are hybrid: a hub VNet connected to branches a
 flowchart LR
     A["WireGuard remote access<br/><i>NVA basics, UDRs, firewall rules</i>"] --> B["OPNsense pair behind an ILB<br/><i>NVA high availability</i>"]
     A --> C["Active/Active VPN Gateway + BGP<br/><i>hybrid connectivity, dynamic routing</i>"]
+    B --> D["Gateway Load Balancer + OPNsense HA pair<br/><i>transparent NVA insertion, VXLAN</i>"]
 ```
 
-New to network virtual appliances? Start with **WireGuard**: it teaches how traffic reaches a firewall VM in Azure. Then pick the topic you need next.
+New to network virtual appliances? Start with **WireGuard**: it teaches how traffic reaches a firewall VM in Azure. Then pick the topic you need next. The **Gateway Load Balancer** lab builds on the internal load balancer one: the same idea of an HA firewall pair, inserted into an app's traffic without route tables.
 
 ## OPNsense in other labs
 
 OPNsense also appears in labs that live in topic repositories: Virtual WAN, hub and spoke, ExpressRoute, Route Server, DNS and Gateway Load Balancer. They stay in those repositories, because blog posts and READMEs download their scripts by URL, and they're listed here so you can find them all from one place.
 
-These labs were written before OPNsense 26.7 on FreeBSD 15.1 and the conventions in [CONTRIBUTING.md](CONTRIBUTING.md). None of them has been verified against the current versions yet, so each one is marked ⚠️ until it has been deployed end to end. The **Known issues** column lists what a code scan found; an empty cell only means the scan found nothing specific.
+These labs were written before OPNsense 26.7 on FreeBSD 15.1 and the conventions in [CONTRIBUTING.md](CONTRIBUTING.md). Each one is marked ⚠️ until it has been deployed end to end against the current versions, then ✅ with its major changes. The **Known issues** column lists what a code scan found; an empty cell only means the scan found nothing specific.
 
 Issues that affect almost all of them:
 
 - They use hard-coded shared keys and passwords instead of prompting for them.
 - Except for the Gateway Load Balancer lab, they don't pass `OpnSensePassword`, so OPNsense keeps the template's default password. Change it on first sign-in.
 - Labs that build their hub from [azure-hub-spoke-base-lab](https://github.com/dmauser/azure-hub-spoke-base-lab) (marked *base hub*) fail to create the VPN gateway until that template defaults to `VpnGw1AZ` ([dmauser/azure-hub-spoke-base-lab#1](https://github.com/dmauser/azure-hub-spoke-base-lab/pull/1)).
+
+> These labs are being updated one at a time. See the [roadmap](#roadmap) for the order.
 
 **Status:** ✅ verified with OPNsense 26.7 · ⚠️ not verified yet · 🗄️ archived
 
@@ -93,7 +110,7 @@ Issues that affect almost all of them:
 | [SD-WAN with Azure Route Server](https://github.com/dmauser/azure-routeserver/tree/main/ars-sdwan-er) | azure-routeserver | ⚠️ | *Base hub* |
 | [DNS Private Resolver behind firewalls](https://github.com/dmauser/azure-dns-private-resolver/tree/main/adr-fw-lab) | azure-dns-private-resolver | ⚠️ | No README |
 | [DNS Private Resolver with VNet UDRs](https://github.com/dmauser/azure-dns-private-resolver/tree/main/adr-vnet-udr-scenario) | azure-dns-private-resolver | ⚠️ | No README |
-| [Gateway Load Balancer with an OPNsense HA pair](https://github.com/dmauser/azure-gateway-lb) | azure-gateway-lb | ⚠️ | Recently updated for FreeBSD 15.1; passes `OpnSensePassword` |
+| [Gateway Load Balancer with an OPNsense HA pair](https://github.com/dmauser/azure-gateway-lb) | azure-gateway-lb | ✅ | **In the catalog.** Deployed end to end in December 2026 ([#9](https://github.com/dmauser/azure-gateway-lb/pull/9)). Major changes: turns off opnazure's GLB test app, which had opened the firewalls; always sets the OPNsense password; management only from your IP; `cleanup.sh`; README in the lab template. The web UI steps (Steps 3–4) weren't re-run |
 
 ### Older labs ([dmauser/Lab](https://github.com/dmauser/Lab))
 
