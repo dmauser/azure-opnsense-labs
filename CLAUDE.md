@@ -22,7 +22,7 @@ When you create or update a lab, follow [CONTRIBUTING.md](CONTRIBUTING.md) and s
 
 ## Checking changes
 
-Nothing runs offline beyond syntax and lint checks:
+Nothing runs offline beyond syntax and lint checks. CI (`.github/workflows/lint.yml`) runs the same checks on every push and PR: `bash -n`, ShellCheck at error severity, the secrets grep, and LF endings for `*.sh`.
 
 ```bash
 bash -n path/to/script.sh                    # syntax check one script
@@ -39,11 +39,14 @@ Shell scripts must keep LF line endings (`.gitattributes` enforces `*.sh eol=lf`
 
 **External templates the labs depend on** (other repos, fetched by raw URL at deploy time):
 
-- `dmauser/opnazure` (`ARM/main.json`) deploys OPNsense. It currently installs OPNsense 26.7 on FreeBSD 15.1 (publisher `freebsd`) and accepts the Marketplace terms itself (`AcceptFreeBSDTerms`, which needs subscription-scope rights). Labs call it with `scenarioOption=TwoNics`, `existingvirtualNetwork=existing` and `OpnSensePassword`. Its naming is a contract the labs rely on: `<vm>-PublicIP`, `<vm>-Trusted-NIC`, `<vm>-Untrusted-NIC`, and a nested deployment `<vm>-TwoNics`. If opnazure changes a name, `az network nic`/`public-ip show` calls in the lab scripts break.
-- `dmauser/azure-hub-spoke-base-lab` (`azuredeployv6.json` plus its remote `parameters.json`) deploys the hub and spokes for `hs-vpn-aa`. It creates the deployment `Hub1-<location>` (which later scripts poll), the NSG `<location>-default-nsg` (which `2branch-deploy.sh` reuses), and an active/active gateway with APIPA BGP addresses 169.254.21.1 and .2. It still uses `VpnGw1`, which Azure no longer lets you create (known issue, fixed upstream only). The local `hs-vpn-aa/parameters.json` isn't used.
+- `dmauser/opnazure` (`ARM/main.json`) deploys OPNsense. It currently installs OPNsense 26.7 on FreeBSD 15.1 (publisher `freebsd`) and accepts the Marketplace terms itself (`AcceptFreeBSDTerms`, which needs subscription-scope rights). Labs call it with `scenarioOption=TwoNics`, `existingvirtualNetwork=existing` and `OpnSensePassword`. Its naming is a contract the labs rely on: `<vm>-PublicIP`, `<vm>-Trusted-NIC`, `<vm>-Untrusted-NIC`, and a nested deployment `<vm>-TwoNics`. If opnazure changes a name, `az network nic`/`public-ip show` calls in the lab scripts break. Two more behaviors matter:
+  - Its terms deployments are named `freebsd-terms-read-`/`freebsd-terms-accept-<uniqueString(resourceGroup().id)>` at subscription scope, so two OPNsense deployments started together in one resource group fail with `DeploymentActive`. Start the second with `AcceptFreeBSDTerms=false` once the first has accepted the terms (see `branch/deploy.azcli`).
+  - Its TwoNics config only allows and NATs internet traffic from the trusted subnet (`LAN net`). A test VM in another subnet that routes through OPNsense has no internet until the learner adds a static route, a LAN rule and outbound NAT for that subnet, so nothing at deploy time (such as the net-tools extension) can download through it.
+  - The Azure VM agent (`waagent`) runs during the FreeBSD bootstrap but isn't started again once OPNsense boots, so after deployment the OPNsense VMs report "VM Agent is unresponsive": `az vm run-command` and extensions hang on them. Configure OPNsense through its web UI or serial console instead.
+- `dmauser/azure-hub-spoke-base-lab` (`azuredeployv6.json` plus its remote `parameters.json`) deploys the hub and spokes for `hs-vpn-aa`. It creates the deployment `Hub1-<location>` (which later scripts poll), the NSG `<location>-default-nsg` (which `2branch-deploy.sh` reuses), and an active/active gateway with APIPA BGP addresses 169.254.21.1 and .2. Its `main` branch still defaults to `VpnGw1`, which Azure rejects (`NonAzSkusNotAllowedForVPNGateway`); the fix to `VpnGw1AZ` (Generation1 only) is on its `fix/vpngw-az-skus` branch. Its spoke-to-hub peerings always set `useRemoteGateways`, so it can't deploy without the gateway.
 - `dmauser/azure-vm-net-tools` installs troubleshooting tools on Ubuntu VMs through a custom script extension.
 
-**Script conventions:** resource group, branch name and CIDRs are variables at the top of each script, and later scripts in a lab repeat them. Keep them in sync across the numbered scripts. Scripts use `set -euo pipefail`, check that `az` exists, prompt for location, username and password, poll with timeouts, and print the elapsed time. The WireGuard and branch scripts predate some of these conventions.
+**Script conventions:** resource group, branch name and CIDRs are variables at the top of each script, and later scripts in a lab repeat them. Keep them in sync across the numbered scripts. Scripts use `set -euo pipefail`, check that `az` exists, prompt for location, username and password, poll with timeouts, and print the elapsed time. Wait for a VM (`az vm wait --created`) before adding an extension to it. Azure CLI calls that take resource IDs (`--ids`) break under Git Bash on Windows unless `MSYS_NO_PATHCONV=1` is set; learners use Linux, WSL or Cloud Shell.
 
 **hs-vpn-aa secret flow:**
 

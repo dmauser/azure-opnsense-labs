@@ -13,6 +13,7 @@ Deploy **two OPNsense firewalls** in a branch VNet, put them behind an **Azure S
 - [Prerequisites](#prerequisites)
 - [Estimated cost](#estimated-cost)
 - [Step 1 – Deploy the lab](#step-1--deploy-the-lab)
+- [Step 2 – Let the test subnet through both firewalls](#step-2--let-the-test-subnet-through-both-firewalls)
 - [Validate the lab](#validate-the-lab)
 - [Troubleshooting](#troubleshooting)
 - [Clean up](#clean-up)
@@ -111,11 +112,11 @@ Work through [deploy.azcli](deploy.azcli) section by section:
 |---|---|
 | Parameters | Sets region, names and address ranges, asks for your password, and detects your public IP |
 | Resource group and VNet | Creates `lab-opn-branch` and `branch1-vnet` with `main`, `untrusted` and `trusted` subnets |
-| OPNsense NVA1 and NVA2 | Deploys two OPNsense 26.7 firewalls from [opnazure](https://github.com/dmauser/opnazure), with `root` set to your password |
+| OPNsense NVA1 and NVA2 | Deploys two OPNsense 26.7 firewalls from [opnazure](https://github.com/dmauser/opnazure), with `root` set to your password, then waits (up to 45 minutes) for both to finish, because the next sections change their NICs |
 | NSG | Allows HTTPS only from your IP, IKE/IPsec, and traffic from the VNet; applies it to all three subnets |
 | Load balancer | Creates `branch1-nvalb` with the HA ports rule and TCP 443 probe, and adds both LAN NICs to the backend |
 | Branch VM and UDR | Creates `branch-vm1` and the route table that sends `main` to the load balancer frontend |
-| Extras | Boot diagnostics, network tools on the Ubuntu VM, auto-shutdown |
+| Extras | Boot diagnostics and auto-shutdown |
 
 ✅ **Checkpoint:** both firewalls are in the backend pool and healthy.
 
@@ -125,6 +126,21 @@ az network lb address-pool show -g lab-opn-branch --lb-name branch1-nvalb -n nva
 ```
 
 Expect two IP configurations, one per OPNsense LAN NIC. In the portal, **branch1-nvalb › Monitoring › Insights** (or the **Health Probe Status** metric) should show both backends up.
+
+## Step 2 – Let the test subnet through both firewalls
+
+The UDR sends `branch-vm1`'s traffic to the firewalls, but the configuration opnazure installs only allows and NATs traffic from `LAN net`, the trusted subnet (192.168.100.32/28). `branch-vm1` lives in `main` (192.168.100.0/28), so both firewalls drop its traffic until you allow it. This is the same thing you'd do for any subnet behind a firewall that isn't directly connected to it.
+
+Sign in to each OPNsense (`https://<public IP>`, user `root`, your password) and make the same three changes on **both** `branch1-nvalb1` and `branch1-nvalb2`:
+
+1. **System › Routes › Configuration**: add a route to `192.168.100.0/28` with gateway `LAN_GW`, then **Apply**.
+   **Why:** the firewall isn't directly connected to `main`. Without this route, replies to `branch-vm1` would leave through the WAN interface instead of the LAN, and the flow would be asymmetric.
+2. **Firewall › Rules › LAN**: add a **Pass** rule, source network `192.168.100.0/28`, destination `any`, then **Apply**.
+   **Why:** the default LAN rule only allows `LAN net`, which doesn't include `main`.
+3. **Firewall › NAT › Outbound**: the mode is already **Hybrid**. Add a rule with interface `WAN`, source `192.168.100.0/28`, translation **Interface address**, then **Apply**.
+   **Why:** automatic outbound NAT only covers `LAN net`. Without this rule, `branch-vm1`'s traffic would leave with a private source address, and the replies would never come back.
+
+✅ **Checkpoint:** on each firewall, **System › Routes › Status** lists `192.168.100.0/28` via the LAN gateway, and **Firewall › NAT › Outbound** shows your rule under manual rules. The next section proves it end to end.
 
 ## Validate the lab
 
@@ -161,7 +177,9 @@ Sign in to each OPNsense (`https://<public IP>`, user `root`) and open **Firewal
 |---|---|---|---|
 | Backends unhealthy | OPNsense doesn't answer TCP 443 on the LAN from `168.63.129.16` | Health probe metric at 0; Live View shows blocked probes | Allow TCP 443 from `168.63.129.16` on the LAN interface |
 | Only one firewall used | The other one is unhealthy, or your test reuses connections | Health probe status per backend | Fix the probe; use new connections for each test |
-| No internet from `branch-vm1` | Outbound NAT or LAN rules on OPNsense | Live View on both firewalls | Check **Firewall › NAT › Outbound** and the LAN rules |
+| No internet from `branch-vm1` (`curl` times out) | Step 2 not done on one or both firewalls | Live View shows the traffic from `192.168.100.4` blocked, or leaving WAN without NAT | Repeat [Step 2](#step-2--let-the-test-subnet-through-both-firewalls) on both firewalls |
+| Lab deployment fails with `DeploymentActive` on `freebsd-terms-read-…` | Two opnazure deployments in one resource group accepted the image terms at the same time | Activity log of the subscription | Rerun the OPNsense section: it deploys NVA2 only after NVA1 accepted the terms |
+| `branch-vm1` creation fails with a public IP quota error | The subscription limit for public IPs (often 10) is reached | `az network public-ip list --query "length(@)"` | Delete unused public IPs or request a quota increase |
 | Web UI unreachable | Your public IP changed | `curl -4 ifconfig.io` vs. the `default-allow-https` rule | Update the rule's source IP |
 
 ## Clean up

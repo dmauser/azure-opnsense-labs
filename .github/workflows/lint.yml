@@ -1,0 +1,43 @@
+name: lint
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  scripts:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Bash syntax check
+        run: |
+          status=0
+          for f in */*.sh */script/*.sh; do
+            bash -n "$f" || { echo "::error file=$f::bash -n failed"; status=1; }
+          done
+          exit $status
+
+      - name: ShellCheck
+        run: |
+          shellcheck --version
+          shellcheck --severity=error */*.sh */script/*.sh
+
+      - name: Secrets check
+        run: |
+          # Leaked shared keys, private keys or password hashes (the pattern itself lives in CLAUDE.md)
+          if git grep -nE 'abc123|<prv>|\$2[aby]\$' -- . ':!CLAUDE.md' ':!.github/workflows/lint.yml'; then
+            echo "::error::Possible secret committed. Use placeholders such as __VPN_PSK__ instead."
+            exit 1
+          fi
+
+      - name: Shell scripts use LF line endings
+        run: |
+          if git ls-files --eol '*.sh' | grep -v 'i/lf'; then
+            echo "::error::Shell scripts must use LF line endings."
+            exit 1
+          fi

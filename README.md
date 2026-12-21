@@ -17,8 +17,8 @@ Most enterprise networks in Azure are hybrid: a hub VNet connected to branches a
 
 | Lab | What you build | You'll learn | Level | Time | Cost* |
 |---|---|---|:---:|:---:|:---:|
-| [**Active/Active VPN Gateway with BGP**](hs-vpn-aa/) | Hub and spoke in Azure, connected to an OPNsense branch over two IPsec tunnels | Active/active gateways, route-based (VTI) IPsec, BGP over APIPA, route propagation | 300 | ~90 min | ~$0.65/h |
-| [**WireGuard remote access**](wireguard/) | OPNsense in Azure as a WireGuard server, with Linux clients | WireGuard keys and peers, tunnel addressing, NVA routing with UDRs, firewall rules | 200 | ~60 min | ~$0.16/h |
+| [**Active/Active VPN Gateway with BGP**](hs-vpn-aa/) | Hub and spoke in Azure, connected to an OPNsense branch over two IPsec tunnels | Active/active gateways, route-based (VTI) IPsec, BGP over APIPA, route propagation | 300 | ~90 min | ~$0.64/h |
+| [**WireGuard remote access**](wireguard/) | OPNsense in Azure as a WireGuard server, with Linux clients | WireGuard keys and peers, tunnel addressing, NVA routing with UDRs, firewall rules | 200 | ~60 min | ~$0.21/h |
 | [**OPNsense pair behind an internal load balancer**](branch/) | Two OPNsense firewalls behind an Azure Standard Load Balancer with HA ports | NVA high availability, HA ports, health probes, symmetric routing | 300 | ~45 min | ~$0.26/h |
 
 \* Approximate pay-as-you-go cost in West US 3, checked December 2026. Prices change: check the [Azure pricing calculator](https://azure.microsoft.com/pricing/calculator/).

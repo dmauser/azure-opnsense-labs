@@ -192,16 +192,11 @@ az network vnet subnet update --name "$existingTrustedSubnetName" --resource-gro
 az network vnet subnet update --name "$existingUntrustedSubnetName" --resource-group "$rg" \
     --vnet-name "$virtualNetworkName" --network-security-group "$nva_nsg" -o none
 
-# Install networking tools on Ubuntu VMs
-echo "Installing networking tools on VMs..."
-nettoolsuri="https://raw.githubusercontent.com/dmauser/azure-vm-net-tools/main/script/nettools.sh"
-while IFS= read -r vm; do
-    [[ -z "$vm" ]] && continue
-    az vm extension set --force-update --resource-group "$rg" --vm-name "$vm" \
-        --name "customScript" --publisher "Microsoft.Azure.Extensions" \
-        --protected-settings "{\"fileUris\": [\"$nettoolsuri\"],\"commandToExecute\": \"./nettools.sh\"}" \
-        --no-wait -o none
-done < <(az vm list -g "$rg" --query "[?contains(storageProfile.imageReference.publisher,'Canonical')].name" -o tsv)
+# No net-tools extension here: the test VM reaches the internet only through OPNsense,
+# which drops its traffic until you configure it, so the download would fail.
+# Ubuntu already has ping, tracepath and curl for the validation steps.
+echo "Waiting for $branchname-vm1 to finish provisioning..."
+az vm wait -g "$rg" -n "$branchname-vm1" --created --timeout 900 -o none
 
 # Enable boot diagnostics for branch VMs
 echo "Enabling boot diagnostics for branch VMs..."

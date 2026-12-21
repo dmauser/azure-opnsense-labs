@@ -146,7 +146,7 @@ if grep -q "__VPN_PSK__\|__ROOT_PASSWORD_HASH__" "$output"; then
 fi
 
 echo "Done. Import the generated file into OPNsense:"
-echo "  System > Configuration > Backup & Restore > Restore"
+echo "  System > Configuration > Backups, under Restore"
 echo "  File: $output"
 echo "Sign in again as root with the password you just entered."
 echo "The file contains secrets: delete it after the import."

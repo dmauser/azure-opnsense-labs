@@ -1,6 +1,6 @@
 # Lab: Active/Active Azure VPN Gateway with BGP and OPNsense
 
-![Level](https://img.shields.io/badge/level-300-blue) ![Time](https://img.shields.io/badge/time-~90%20min-green) ![Cost](https://img.shields.io/badge/cost-~%240.65%2Fh-orange)
+![Level](https://img.shields.io/badge/level-300-blue) ![Time](https://img.shields.io/badge/time-~90%20min-green) ![Cost](https://img.shields.io/badge/cost-~%240.64%2Fh-orange)
 
 Connect an Azure hub-and-spoke network to a branch office running OPNsense, over **two IPsec tunnels** to an **active/active VPN gateway**, with routes exchanged by **BGP**. You deploy both sides, bring the tunnels up, watch BGP learn routes, then fail a tunnel and see traffic keep flowing.
 
@@ -76,7 +76,7 @@ cd azure-opnsense-labs/hs-vpn-aa
 chmod +x *.sh
 ```
 
-> ⚠️ **Known issue – VPN gateway SKU.** The hub template from [azure-hub-spoke-base-lab](https://github.com/dmauser/azure-hub-spoke-base-lab) deploys `VpnGw1`. Microsoft blocked new non-AZ `VpnGw1`–`5` gateways on November 1, 2025, and retires existing ones on September 30, 2026 ([SKU consolidation](https://learn.microsoft.com/azure/vpn-gateway/gateway-sku-consolidation)). If Step 1 fails on the gateway, this is the cause until the hub template moves to `VpnGw1AZ`.
+> ℹ️ **VPN gateway SKU.** The hub gateway is `VpnGw1AZ` (Generation1). Microsoft stopped new non-AZ `VpnGw1`–`5` gateways on November 1, 2025, and retires existing ones on September 30, 2026 ([SKU consolidation](https://learn.microsoft.com/azure/vpn-gateway/gateway-sku-consolidation)); creating one now fails with `NonAzSkusNotAllowedForVPNGateway`. AZ SKUs work in every region: where a region has no availability zones, the gateway stays regional.
 
 ## Estimated cost
 
@@ -87,16 +87,16 @@ Approximate pay-as-you-go prices for **West US 3**, checked December 2026. Verif
 | Hub and spoke Linux VMs | `Standard_B2s` | 3 | $0.046 | $0.138 |
 | OPNsense VM | `Standard_B2s`, FreeBSD, no software fee | 1 | $0.046 | $0.046 |
 | Branch Ubuntu VM | `Standard_B1ms` | 1 | $0.021 | $0.021 |
-| VPN gateway | `VpnGw1`, active/active (doesn't stop) | 1 | $0.190 | $0.190 |
+| VPN gateway | `VpnGw1AZ`, active/active (doesn't stop) | 1 | $0.210 | $0.210 |
 | Azure Bastion | Basic | 1 | $0.190 | $0.190 |
-| S2S connection | Azure ↔ OPNsense | 1 | $0.050 | $0.050 |
-| Standard public IPs | 2 × gateway, 1 × OPNsense | 3 | $0.005 | $0.015 |
+| S2S connection | Azure ↔ OPNsense | 1 | $0.015 | $0.015 |
+| Standard public IPs | 2 × gateway, 1 × Bastion, 1 × OPNsense | 4 | $0.005 | $0.020 |
 
 | Scenario | Estimated cost |
 |---|---|
-| Per hour | ~**$0.65** |
-| 8-hour session | ~**$5.20** |
-| Left running for a month | ~**$470** |
+| Per hour | ~**$0.64** |
+| 8-hour session | ~**$5.10** |
+| Left running for a month | ~**$465** |
 
 The VPN gateway and Bastion are more than half of the cost and keep billing while idle. Run [cleanup](#clean-up) when you finish.
 
@@ -232,7 +232,7 @@ It prints VM IPs, the effective routes of every NIC, and BGP status. On the spok
 
   ```bash
   ping -c 4 <spoke1-vm-ip>
-  traceroute <spoke1-vm-ip>   # first hop: the OPNsense LAN IP
+  tracepath -n <spoke1-vm-ip>   # first hop: the OPNsense LAN IP
   ```
 
 - Hub or spoke VM: connect with **Azure Bastion** and ping `192.168.100.4` (`branch1-vm1`).
@@ -241,7 +241,7 @@ It prints VM IPs, the effective routes of every NIC, and BGP status. On the spok
 
 | Symptom | Likely cause | Confirm | Fix |
 |---|---|---|---|
-| Step 1 fails on the VPN gateway | Non-AZ SKU creation blocked | The error in the deployment's operation details mentions the SKU | See the [known issue](#prerequisites) |
+| Step 1 fails on the VPN gateway with `NonAzSkusNotAllowedForVPNGateway` | The hub template asked for a non-AZ SKU | The error in the deployment's operation details names the SKU | Use `VpnGw1AZ` or higher ([SKU consolidation](https://learn.microsoft.com/azure/vpn-gateway/gateway-sku-consolidation)) |
 | Tunnels stay down | Shared key mismatch: Step 3 was rerun after the config was generated | **VPN › IPsec › Log File** shows authentication failures | Rerun `4generate-configxml.sh` and import again |
 | Tunnels stay down | Wrong peer IPs, or UDP 500/4500 blocked | Compare `remote-gateway` in the config with the gateway IPs; check the NSG | Regenerate the config; check `branch1-nva-nsg` |
 | Tunnels up, BGP not established | os-frr not installed, or BGP disabled | **Routing › BGP** missing or disabled | Install os-frr (4a), then enable BGP and apply |
@@ -288,7 +288,7 @@ A custom policy replaces Azure's default proposals: if both ends don't match exa
 
 ## Taking it to production
 
-- Use an availability-zone SKU (`VpnGw1AZ` or higher) and a custom IPsec policy with DH group 14 or higher.
+- Pick the gateway SKU for your throughput and tunnel count (`VpnGw2AZ` or higher), and use a custom IPsec policy with DH group 14 or higher.
 - Run two OPNsense firewalls (see the [ILB lab](../branch/)), or put the two tunnels on two devices, so the branch has no single point of failure.
 - Limit UDP 500/4500 on the NSG to the two gateway public IPs. Store the shared key in Azure Key Vault.
 - Replace the self-signed web UI certificate, and manage OPNsense over a private path instead of a public IP.

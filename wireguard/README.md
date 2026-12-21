@@ -1,6 +1,6 @@
 # Lab: WireGuard Remote Access with OPNsense in Azure
 
-![Level](https://img.shields.io/badge/level-200-blue) ![Time](https://img.shields.io/badge/time-~60%20min-green) ![Cost](https://img.shields.io/badge/cost-~%240.16%2Fh-orange)
+![Level](https://img.shields.io/badge/level-200-blue) ![Time](https://img.shields.io/badge/time-~60%20min-green) ![Cost](https://img.shields.io/badge/cost-~%240.21%2Fh-orange)
 
 Turn OPNsense in Azure into a **WireGuard VPN server**, connect Linux clients from another VNet, and reach a private VM behind the firewall. Along the way you learn how traffic reaches a firewall VM in Azure, and why every route and rule in the path matters.
 
@@ -70,7 +70,7 @@ cd azure-opnsense-labs/wireguard
 chmod +x *.sh
 ```
 
-> ⚠️ **Outbound access for the clients.** The client VMs have no public IP and rely on Azure's default outbound access to install WireGuard and reach OPNsense. VNets created with network API versions released after March 31, 2026 get [private subnets by default](https://learn.microsoft.com/azure/virtual-network/ip-services/default-outbound-access), with no outbound access. If `apt` fails on a client, add a NAT gateway to `wg-client-vnet/main`, or a public IP to the client VM.
+> ℹ️ **Why the clients have a NAT gateway.** The client VMs have no public IP, yet they need the internet to install WireGuard and to reach OPNsense. VNets created with network API versions released after March 31, 2026 get [private subnets by default](https://learn.microsoft.com/azure/virtual-network/ip-services/default-outbound-access), with no implicit outbound access, so `2client-deploy.sh` attaches a [NAT gateway](https://learn.microsoft.com/azure/nat-gateway/nat-overview) (`wg-client-natgw`) to `wg-client-vnet/main`. That's the explicit outbound method Microsoft recommends, and it gives the clients one predictable public IP.
 
 ## Estimated cost
 
@@ -81,14 +81,15 @@ Approximate pay-as-you-go prices for **West US 3**, checked December 2026. Verif
 | OPNsense VM | `Standard_DS1_v2`, FreeBSD, no software fee | 1 | $0.073 | $0.073 |
 | Test VM (`az-wg-vm1`) | `Standard_DS1_v2` | 1 | $0.073 | $0.073 |
 | WireGuard client VM | `Standard_B1s` | 1 per client | $0.010 | $0.010 |
-| Standard public IP | OPNsense | 1 | $0.005 | $0.005 |
+| Standard public IP | OPNsense, NAT gateway | 2 | $0.005 | $0.010 |
+| NAT gateway | Standard, client subnet (plus $0.045/GB processed) | 1 | $0.045 | $0.045 |
 
 | Scenario | Estimated cost |
 |---|---|
-| Per hour (one client) | ~**$0.16** |
-| Per day | ~**$3.90** |
+| Per hour (one client) | ~**$0.21** |
+| Per day | ~**$5.05** |
 
-Nothing in this lab bills while deallocated except disks and the public IP. Run [cleanup](#clean-up) when you finish.
+Deallocating the VMs stops their compute charges, but disks, public IPs and the NAT gateway keep billing. Run [cleanup](#clean-up) when you finish.
 
 ## Step 1 – Deploy OPNsense
 
@@ -121,7 +122,7 @@ Open `https://<that IP>`, accept the self-signed certificate warning, and sign i
 ./2client-deploy.sh
 ```
 
-**What happens:** the script creates `lab-wg-client` with `wg-client-vnet` (192.168.10.0/24) and as many Ubuntu client VMs as you ask for (`wgclient-vm1`, `wgclient-vm2`, …), with no public IP and boot diagnostics on for the serial console. You can run it while Step 1 is still deploying.
+**What happens:** the script creates `lab-wg-client` with `wg-client-vnet` (192.168.10.0/24) and as many Ubuntu client VMs as you ask for (`wgclient-vm1`, `wgclient-vm2`, …), with no public IP, a NAT gateway for outbound access, and boot diagnostics on for the serial console. It prints the NAT gateway's public IP: that's the address OPNsense sees as the client endpoint. You can run it while Step 1 is still deploying.
 
 ✅ **Checkpoint:** the clients are running.
 
@@ -246,7 +247,7 @@ Expect `0.0.0.0/0` with source `User` and next hop type `VirtualAppliance` (the 
 
 | Symptom | Likely cause | Confirm | Fix |
 |---|---|---|---|
-| `apt` fails on the client | No outbound access (private subnet) | `curl -I https://archive.ubuntu.com` times out | Add a NAT gateway or a public IP ([details](https://learn.microsoft.com/azure/virtual-network/ip-services/default-outbound-access)) |
+| `apt` fails on the client | No outbound access (private subnet without the NAT gateway) | `curl -I https://archive.ubuntu.com` times out; `az network vnet subnet show -g lab-wg-client --vnet-name wg-client-vnet -n main --query natGateway` is empty | Rerun `2client-deploy.sh` or attach `wg-client-natgw` to the subnet ([details](https://learn.microsoft.com/azure/virtual-network/ip-services/default-outbound-access)) |
 | No handshake (`wg show` has no "latest handshake") | UDP 51820 blocked, or wrong endpoint or keys | NSG rule `allow-WGInbound`; OPNsense WAN rule; endpoint IP in `wg0.conf` | Fix the rule or endpoint; regenerate the peer if keys don't match |
 | Handshake OK, can't ping 10.10.10.1 | No WireGuard firewall rule | **Firewall › Log Files › Live View** shows blocks on the WireGuard interface | Add the rule from 3d |
 | Can ping 10.10.10.1, not 192.168.100.4 | Missing static routes, LAN rule source, or UDR | **System › Routes › Status**; Live View on LAN; effective routes on `az-wg-vm1` | Check 3a and 3d, and the `az-wg-UDR` association |
@@ -261,7 +262,7 @@ Expect `0.0.0.0/0` with source `User` and next hop type `VirtualAppliance` (the 
 ./3cleanup.sh
 ```
 
-It deletes the `lab-wg-nva` and `lab-wg-client` resource groups in the background.
+It asks for confirmation, then deletes the `lab-wg-nva` and `lab-wg-client` resource groups in the background.
 
 ## Challenges
 
@@ -269,7 +270,7 @@ It deletes the `lab-wg-nva` and `lab-wg-client` resource groups in the backgroun
 
 <details><summary>What to observe</summary>
 
-`curl -4 ifconfig.io` on the client now shows its own outbound IP instead of the OPNsense IP, while `ping 192.168.100.4` still works. That's cryptokey routing at work.
+`curl -4 ifconfig.io` on the client now shows the NAT gateway IP instead of the OPNsense IP, while `ping 192.168.100.4` still works. That's cryptokey routing at work.
 
 </details>
 
@@ -319,6 +320,7 @@ The echo requests arrive at `az-wg-vm1`, but its replies to 10.10.10.x go to Azu
 - [Network security groups](https://learn.microsoft.com/azure/virtual-network/network-security-groups-overview)
 - [Deploy highly available NVAs](https://learn.microsoft.com/azure/architecture/networking/guide/network-virtual-appliance-high-availability)
 - [Default outbound access](https://learn.microsoft.com/azure/virtual-network/ip-services/default-outbound-access)
+- [What is Azure NAT Gateway?](https://learn.microsoft.com/azure/nat-gateway/nat-overview)
 - [Diagnose a VM routing problem](https://learn.microsoft.com/azure/virtual-network/diagnose-network-routing-problem)
 - [Serial console for Linux](https://learn.microsoft.com/troubleshoot/azure/virtual-machines/linux/serial-console-linux)
 
