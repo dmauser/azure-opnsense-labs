@@ -90,7 +90,7 @@ done
 # Retrieve Azure VPN Gateway public IPs (active-active: primary then secondary, sorted by name)
 echo "Retrieving VPN Gateway public IPs..."
 mapfile -t vng_ips < <(az network public-ip list -g "$rg" \
-    --query "sort_by([?contains(name, 'vpn')], &name)[].ipAddress" -o tsv)
+    --query "sort_by([?contains(name, 'vpn')], &name)[].ipAddress" -o tsv | tr -d '\r')
 
 if [[ ${#vng_ips[@]} -lt 2 ]]; then
     echo "Error: Expected 2 VPN gateway public IPs, found ${#vng_ips[@]}." >&2
