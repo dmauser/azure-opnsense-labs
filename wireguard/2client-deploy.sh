@@ -49,6 +49,7 @@ done
 # Record script start time
 start_time=$(date +%s)
 echo "Script started at $(date)"
+echo "Deploying $vm_count WireGuard client VM(s) to $rg in $location."
 
 # Ensure the resource group exists, create if not
 if [ "$(az group exists --name "$rg")" != "true" ]; then

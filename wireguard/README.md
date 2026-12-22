@@ -39,30 +39,48 @@ The harder lesson is about Azure itself: a firewall VM only sees traffic that Az
 
 ## Architecture
 
-![Network diagram](./media/diagram.png)
+![WireGuard lab architecture: a Linux client VNet with a NAT gateway, the internet, and the OPNsense VNet with WAN, LAN and VM subnets, showing the tunnel path to az-wg-vm1 and the reply path through the route table](./media/diagram.png)
 
-*Source: [diagram.excalidraw](diagram.excalidraw)*
+*[Open in draw.io](https://app.diagrams.net/#Uhttps%3A%2F%2Fraw.githubusercontent.com%2Fdmauser%2Fazure-opnsense-labs%2Fmain%2Fwireguard%2Fdiagram.drawio) to explore or edit it in your browser · Source: [diagram.drawio](diagram.drawio) (also opens in the draw.io extension for VS Code)*
 
 | Component | Resource group | Network | Details |
 |---|---|---|---|
-| **OPNsense VNet** (`az-wg-vnet`) | `lab-wg-nva` | 192.168.100.0/24 | `vm-subnet` .0/28, `untrusted` .64/28 (WAN, public IP), `trusted` .80/28 (LAN) |
-| **Test VM** (`az-wg-vm1`) | `lab-wg-nva` | 192.168.100.4 | Private only, reached through the tunnel |
+| **OPNsense VNet** (`az-wg-vnet`) | `lab-wg-nva` | 192.168.100.0/24 | `vm-subnet` .0/28, `untrusted` .64/28 (WAN, public IP), `trusted` .80/28 (LAN, usually **192.168.100.84**, Azure gateway .81 = `LAN_GW`) |
+| **Test VM** (`az-wg-vm1`) | `lab-wg-nva` | 192.168.100.4 | Private only, reached through the tunnel. Route table `az-wg-UDR` sends its traffic to the OPNsense LAN NIC |
 | **WireGuard tunnel** | – | 10.10.10.0/24 | OPNsense 10.10.10.1, clients from 10.10.10.2 |
-| **Client VNet** (`wg-client-vnet`) | `lab-wg-client` | 192.168.10.0/24 | `wgclient-vm1`…`N` in `main` (.0/28) |
+| **Client VNet** (`wg-client-vnet`) | `lab-wg-client` | 192.168.10.0/24 | `wgclient-vm1`…`N` in `main` (.0/28), outbound through the NAT gateway `wg-client-natgw` |
 
 **Traffic path:** client `wg0` → internet → OPNsense public IP, UDP 51820 → WireGuard interface → OPNsense LAN → `az-wg-vm1`. The reply goes back through the UDR on `vm-subnet` → OPNsense LAN → tunnel.
 
 ## Key concepts
 
-- **Network virtual appliance (NVA) with two NICs**: OPNsense has a WAN NIC with a public IP and a LAN NIC in a private subnet, and forwards between them. Azure must have IP forwarding enabled on the NICs; the template does this. [Learn more](https://learn.microsoft.com/azure/architecture/networking/guide/network-virtual-appliance-high-availability)
+- **Network virtual appliance (NVA) with two NICs**: OPNsense has a WAN NIC with a public IP and a LAN NIC in a private subnet, and forwards between them. Azure must have IP forwarding enabled on the NICs; the template does this. [Learn more](https://learn.microsoft.com/azure/virtual-network/virtual-network-network-interface#enable-or-disable-ip-forwarding)
 - **User-defined route (UDR)**: `az-wg-UDR` sends everything from `vm-subnet` (`0.0.0.0/0`) to the OPNsense LAN IP. Without it, `az-wg-vm1` would reply directly instead of through the firewall, and the tunnel traffic would break. [Learn more](https://learn.microsoft.com/azure/virtual-network/virtual-networks-udr-overview)
 - **Static routes on OPNsense**: OPNsense's default route points to the WAN. Routes for the private (RFC 1918) ranges via `LAN_GW` (the Azure gateway of the trusted subnet) tell it to reach Azure VNets through the LAN NIC. [Learn more](https://docs.opnsense.org/manual/routes.html)
 - **Cryptokey routing**: each WireGuard peer has a public key and a list of `AllowedIPs`. Outbound, `AllowedIPs` decides which destinations go into the tunnel; inbound, it decides which source IPs a peer may use. [Learn more](https://www.wireguard.com/#cryptokey-routing)
+- **Interface assignment**: OPNsense only lets you write firewall rules for an interface it knows about. Assigning the WireGuard device gives it a **WireGuard** rules tab, and makes its network part of automatic outbound NAT. [Learn more](https://docs.opnsense.org/manual/how-tos/wireguard-client.html)
+- **Stateful filtering**: OPNsense keeps a state for each connection it allows, and lets the replies through without another rule, whichever interface they arrive on. A rule is only needed where a connection *starts*. [Learn more](https://docs.opnsense.org/manual/firewall.html)
 - **NSG vs. OPNsense rules**: the Azure NSG filters before traffic reaches the VM (UDP 51820 in, HTTPS only from you); OPNsense rules filter inside the firewall. Both must allow the traffic. [Learn more](https://learn.microsoft.com/azure/virtual-network/network-security-groups-overview)
+- **Explicit outbound for the clients**: VNets created with current network API versions get [private subnets](https://learn.microsoft.com/azure/virtual-network/ip-services/default-outbound-access) with no implicit internet access. The client VMs have no public IP, yet they need the internet to install WireGuard and reach OPNsense, so `2client-deploy` attaches a [NAT gateway](https://learn.microsoft.com/azure/nat-gateway/nat-overview) (`wg-client-natgw`). It also gives the clients one predictable public IP: the endpoint OPNsense sees.
 
 ## Prerequisites
 
-Complete the [shared prerequisites](../README.md#before-you-start), then:
+The lab runs in **Bash** or **PowerShell**: each script comes in both (`.sh` and `.ps1`), and every command below works in either shell unless a step shows separate Bash and PowerShell blocks.
+
+### What you need
+
+| Requirement | Details |
+|---|---|
+| **Azure subscription** | **Contributor** (or Owner) on the *subscription*, not just a resource group: the OPNsense template accepts the FreeBSD Marketplace image terms at subscription scope. |
+| **vCPU quota** | 3 vCPUs in your region: 2 in the DSv2 family (OPNsense and `az-wg-vm1`) and 1 in the B family per client. The check below shows your limits. |
+| **A shell** | **Bash**: Linux, macOS, WSL or [Azure Cloud Shell](https://learn.microsoft.com/azure/cloud-shell/overview) (nothing to install).<br>**PowerShell**: Windows PowerShell 5.1 (built into Windows 10 and 11), or [PowerShell 7](https://learn.microsoft.com/powershell/scripting/install/installing-powershell) on Windows, Linux, macOS or Cloud Shell. |
+| **Azure CLI** | [Install the Azure CLI](https://learn.microsoft.com/cli/azure/install-azure-cli) (already in Cloud Shell). The scripts call `az` in both shells; they were written for version 2.84. Run `az upgrade` if yours is older. |
+| **curl and git** | Both are included in Windows 10 and 11 (as `curl.exe`), macOS, most Linux distributions and Cloud Shell. Without git, download the repository as a ZIP from GitHub. |
+| **A browser** | For the OPNsense web UI (reachable only from the public IP you deploy from) and the Azure portal's serial console. |
+
+### Get the files
+
+Bash:
 
 ```bash
 git clone https://github.com/dmauser/azure-opnsense-labs.git
@@ -70,7 +88,76 @@ cd azure-opnsense-labs/wireguard
 chmod +x *.sh
 ```
 
-> ℹ️ **Why the clients have a NAT gateway.** The client VMs have no public IP, yet they need the internet to install WireGuard and to reach OPNsense. VNets created with network API versions released after March 31, 2026 get [private subnets by default](https://learn.microsoft.com/azure/virtual-network/ip-services/default-outbound-access), with no implicit outbound access, so `2client-deploy.sh` attaches a [NAT gateway](https://learn.microsoft.com/azure/nat-gateway/nat-overview) (`wg-client-natgw`) to `wg-client-vnet/main`. That's the explicit outbound method Microsoft recommends, and it gives the clients one predictable public IP.
+PowerShell:
+
+```powershell
+git clone https://github.com/dmauser/azure-opnsense-labs.git
+Set-Location azure-opnsense-labs/wireguard
+```
+
+> ℹ️ If Windows blocks the script ("running scripts is disabled on this system"), allow scripts for **this PowerShell window only**: `Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass`. If you downloaded the ZIP instead of cloning, also run `Get-ChildItem *.ps1 | Unblock-File`. See [about_Execution_Policies](https://learn.microsoft.com/powershell/module/microsoft.powershell.core/about/about_execution_policies).
+
+### Sign in and choose your subscription
+
+Both shells:
+
+```bash
+az login
+az account set --subscription "<subscription name or ID>"
+```
+
+### Check your environment
+
+Run these before Step 1. Each line should give the result in the comment.
+
+Bash:
+
+```bash
+az version -o table                               # azure-cli 2.84 or later
+az account show --query "{subscription:name, user:user.name}" -o table   # the subscription you chose
+curl -4 -s --max-time 10 ifconfig.io; echo        # your public IPv4: the web UI will allow only this address
+az provider show -n Microsoft.Network --query registrationState -o tsv   # Registered
+az provider show -n Microsoft.Compute --query registrationState -o tsv   # Registered
+az vm list-usage -l westus3 --query "[?name.value=='standardDSv2Family' || name.value=='standardBSFamily'].{family:localName, used:currentValue, limit:limit}" -o table   # limit - used >= 2 (DSv2) and >= 1 (B)
+```
+
+PowerShell:
+
+```powershell
+$PSVersionTable.PSVersion                         # 5.1 or 7.x
+az version -o table                               # azure-cli 2.84 or later
+az account show --query "{subscription:name, user:user.name}" -o table   # the subscription you chose
+curl.exe -4 -s --max-time 10 ifconfig.io          # your public IPv4 (in PowerShell 7 on Linux or macOS, use curl)
+az provider show -n Microsoft.Network --query registrationState -o tsv   # Registered
+az provider show -n Microsoft.Compute --query registrationState -o tsv   # Registered
+az vm list-usage -l westus3 --query "[?name.value=='standardDSv2Family' || name.value=='standardBSFamily'].{family:localName, used:currentValue, limit:limit}" -o table   # limit - used >= 2 (DSv2) and >= 1 (B)
+```
+
+Use your own region instead of `westus3` if you deploy elsewhere. If a provider shows `NotRegistered`, run `az provider register -n <namespace>` and check again a few minutes later.
+
+### Three helpers for the checkpoints
+
+The VMs have no public IP, and some checkpoints read OPNsense's own state. [Run Command](https://learn.microsoft.com/azure/virtual-machines/linux/run-command) runs a command on a VM through the Azure agent, with no network path needed. Define these once in the shell you use for the lab:
+
+Bash:
+
+```bash
+vmrun()     { az vm run-command invoke -g lab-wg-nva    -n az-wg-vm1    --command-id RunShellScript --scripts "$1" --query "value[0].message" -o tsv; }
+opnrun()    { az vm run-command invoke -g lab-wg-nva    -n az-wg-opnnva --command-id RunShellScript --scripts "$1" --query "value[0].message" -o tsv; }
+clientrun() { az vm run-command invoke -g lab-wg-client -n wgclient-vm1 --command-id RunShellScript --scripts "$1" --query "value[0].message" -o tsv; }
+```
+
+PowerShell:
+
+```powershell
+function vmrun     { param([string]$Cmd) az vm run-command invoke -g lab-wg-nva    -n az-wg-vm1    --command-id RunShellScript --scripts $Cmd --query 'value[0].message' -o tsv }
+function opnrun    { param([string]$Cmd) az vm run-command invoke -g lab-wg-nva    -n az-wg-opnnva --command-id RunShellScript --scripts $Cmd --query 'value[0].message' -o tsv }
+function clientrun { param([string]$Cmd) az vm run-command invoke -g lab-wg-client -n wgclient-vm1 --command-id RunShellScript --scripts $Cmd --query 'value[0].message' -o tsv }
+```
+
+Each call takes 20–40 seconds. The output starts with `Enable succeeded:` and shows the command's `[stdout]` and `[stderr]`. The commands you pass run *on the VM* in Linux or FreeBSD, so they're the same whichever shell you use; that's why they're in single quotes.
+
+> 🔒 `opnrun` runs as **root** on the firewall. Anyone with Run Command rights on the VM has that access. In this lab, use it only to *read* state (`wg show`, `pfctl`, `netstat`); configure OPNsense in its web UI.
 
 ## Estimated cost
 
@@ -93,24 +180,46 @@ Deallocating the VMs stops their compute charges, but disks, public IPs and the 
 
 ## Step 1 – Deploy OPNsense
 
+Bash:
+
 ```bash
 ./1nva-deploy.sh
 ```
 
+PowerShell:
+
+```powershell
+./1nva-deploy.ps1
+```
+
 **What happens:** the script asks for a region, username and password, then creates `lab-wg-nva` with:
 
-- `az-wg-vnet` and its three subnets, and the test VM `az-wg-vm1` in `vm-subnet`;
+- `az-wg-vnet` and its three subnets, and the test VM `az-wg-vm1` (192.168.100.4) in `vm-subnet`, with no public IP;
 - OPNsense 26.7 with two NICs from [opnazure](https://github.com/dmauser/opnazure), with `root` set to your password;
-- an NSG that allows HTTPS only from your public IP, WireGuard (UDP 51820) from anywhere, and private traffic;
+- the NSG `az-wg-nva-nsg` on the OPNsense subnets: HTTPS only from your public IP, WireGuard (UDP 51820) from anywhere, and private traffic;
 - the route table `az-wg-UDR`, sending `vm-subnet` traffic to the OPNsense LAN NIC.
 
 Everything opnazure creates (the firewall VM and its disk, NICs and public IP) is tagged `deployedBy: opnazure` and `scenario: TwoNics`: `az resource list -g lab-wg-nva --tag deployedBy=opnazure -o table` lists it.
 
 It takes 15–20 minutes.
 
-> 🔒 If you run the script in Cloud Shell, the HTTPS rule allows Cloud Shell's IP, not yours. Set `mypip` at the top of the script to the IP you browse from.
+> 🔒 If you run the script in Cloud Shell, the HTTPS rule allows Cloud Shell's IP, not yours. Set `mypip` (Bash) or `$mypip` (PowerShell) in the script to the IP you browse from.
 
-✅ **Checkpoint:** you can sign in to OPNsense.
+✅ **Checkpoint:** `az-wg-vm1` sends everything to OPNsense.
+
+```bash
+az network nic show-effective-route-table -g lab-wg-nva -n az-wg-vm1VMNic -o table
+```
+
+```text
+Source    State    Address Prefix    Next Hop Type     Next Hop IP
+--------  -------  ----------------  ----------------  --------------
+Default   Active   192.168.100.0/24  VnetLocal
+Default   Invalid  0.0.0.0/0         Internet
+User      Active   0.0.0.0/0         VirtualAppliance  192.168.100.84
+```
+
+Then sign in to OPNsense:
 
 ```bash
 az network public-ip show -g lab-wg-nva -n az-wg-opnnva-PublicIP --query ipAddress -o tsv
@@ -120,17 +229,34 @@ Open `https://<that IP>`, accept the self-signed certificate warning, and sign i
 
 ## Step 2 – Deploy the WireGuard clients
 
+Bash:
+
 ```bash
 ./2client-deploy.sh
 ```
 
-**What happens:** the script creates `lab-wg-client` with `wg-client-vnet` (192.168.10.0/24) and as many Ubuntu client VMs as you ask for (`wgclient-vm1`, `wgclient-vm2`, …), with no public IP, a NAT gateway for outbound access, and boot diagnostics on for the serial console. It prints the NAT gateway's public IP: that's the address OPNsense sees as the client endpoint. You can run it while Step 1 is still deploying.
+PowerShell:
 
-✅ **Checkpoint:** the clients are running.
+```powershell
+./2client-deploy.ps1
+```
+
+**What happens:** the script creates `lab-wg-client` with `wg-client-vnet` (192.168.10.0/24) and as many Ubuntu client VMs as you ask for (`wgclient-vm1`, `wgclient-vm2`, …), with no public IP, a NAT gateway for outbound access, and boot diagnostics on for the serial console. It prints the NAT gateway's public IP: that's the address OPNsense sees as the client endpoint. You can run it in a second shell while Step 1 is still deploying.
+
+✅ **Checkpoint:** the clients are running, and they reach the internet through the NAT gateway.
 
 ```bash
 az vm list -g lab-wg-client -d --query "[].{name:name, state:powerState, ip:privateIps}" -o table
+clientrun 'curl -4 -s -m 8 ifconfig.io'
 ```
+
+```text
+Name          State       Ip
+------------  ----------  ------------
+wgclient-vm1  VM running  192.168.10.4
+```
+
+The `clientrun` output shows the IP the script printed (the NAT gateway's public IP).
 
 ## Step 3 – Configure WireGuard on OPNsense
 
@@ -138,62 +264,157 @@ Do each part in the OPNsense web UI, and click **Apply** whenever OPNsense offer
 
 ### 3a. Static routes to Azure
 
-**System › Routes › Configuration**: add routes for `10.0.0.0/8`, `172.16.0.0/12` and `192.168.0.0/16`, each with gateway `LAN_GW`.
+**System › Routes › Configuration**: add three routes, each with gateway `LAN_GW`:
 
-**Why:** OPNsense's default route points to the WAN. These routes send traffic for Azure VNets out of the LAN NIC.
+| Network | Gateway | Description |
+|---|---|---|
+| `10.0.0.0/8` | `LAN_GW` | RFC 1918 via LAN |
+| `172.16.0.0/12` | `LAN_GW` | RFC 1918 via LAN |
+| `192.168.0.0/16` | `LAN_GW` | RFC 1918 via LAN |
+
+**Why:** OPNsense's default route points to the WAN. These routes send traffic for Azure VNets, including `vm-subnet`, out of the LAN NIC.
 
 ![System › Routes › Configuration](./media/system-routes-configuration.png)
 
+✅ **Checkpoint:** OPNsense routes the private ranges through the LAN NIC (`hn1`).
+
+```bash
+opnrun 'netstat -rn -f inet | grep -e ^10.0.0.0/8 -e ^172.16.0.0/12 -e ^192.168.0.0/16'
+```
+
+```text
+10.0.0.0/8         192.168.100.81     UGS             hn1
+172.16.0.0/12      192.168.100.81     UGS             hn1
+192.168.0.0/16     192.168.100.81     UGS             hn1
+```
+
 ### 3b. WireGuard instance
 
-**VPN › WireGuard › Instances**: add an instance with a name, listen port `51820`, tunnel address `10.10.10.1/24`, and **Generate** a new key pair.
+**VPN › WireGuard › Instances**: add an instance, then tick **Enable WireGuard** on the page and **Apply**.
+
+| Field | Value |
+|---|---|
+| Enabled | ✔ |
+| Name | `wg-server` |
+| Public key / Private key | Click the gear icon to **Generate** a new key pair |
+| Listen port | `51820` |
+| Tunnel address | `10.10.10.1/24` |
 
 ![VPN › WireGuard › Instances](./media/vpn-wireguard-configuration.png)
 
+✅ **Checkpoint:** the instance listens on UDP 51820.
+
+```bash
+opnrun 'wg show wg0 listen-port'
+```
+
+```text
+51820
+```
+
 ### 3c. Assign the WireGuard interface
 
-**Interfaces › Assignments**: add the WireGuard device with the description `WireGuard`, and save.
+**Interfaces › Assignments**: add the device `wg0 (WireGuard - wg-server)` with the description `WireGuard`, and save.
 
 ![Interfaces › Assignments](./media/interfaces-assignments.png)
 ![Interfaces › Assignments, saved](./media/interfaces-assignments2.png)
 
-**Interfaces › WireGuard**: tick **Enable interface** and **Prevent interface removal**, and save.
+**Interfaces › WireGuard**: tick **Enable interface** and **Prevent interface removal**, and save. Leave IPv4 configuration as **None**: the instance already sets the tunnel address.
 
 ![Interfaces › WireGuard](./media/interfaces-wireguard.png)
 
-**Why:** assigning the interface lets you write firewall rules for tunnel traffic and makes OPNsense treat it like any other network.
+**Why:** assigning the interface gives it a **WireGuard** rules tab and makes OPNsense treat the tunnel like any other network, including automatic outbound NAT for 10.10.10.0/24.
+
+✅ **Checkpoint:** `wg0` has the tunnel address.
+
+```bash
+opnrun 'ifconfig wg0 | grep inet'
+```
+
+```text
+	inet 10.10.10.1 netmask 0xffffff00
+```
 
 ### 3d. Firewall rules
 
-- **Firewall › Rules › WireGuard**: allow all traffic arriving from the tunnel.
+Add three rules, then **Apply** on each tab.
 
-  ![Firewall › Rules › WireGuard](./media/firewall-rules-wireguard.png)
+**Firewall › Rules › WAN**: let the handshake in.
 
-- **Firewall › Rules › LAN**: edit the default "allow LAN to any" rule and change the source from `LAN net` to `any`.
+| Field | Value |
+|---|---|
+| Action | Pass |
+| Protocol | UDP |
+| Destination | WAN address |
+| Destination port range | `51820` |
+| Description | Allow WireGuard |
 
-  **Why:** replies from `az-wg-vm1` (192.168.100.4) arrive on the LAN interface through the UDR, but `LAN net` only covers the trusted subnet (192.168.100.80/28), so the default rule would drop them. (Challenge 3 tightens this.)
+![Firewall › Rules › WAN](./media/firewall-rules-wan.png)
+![Firewall › Rules › WAN, applied](./media/firewall-rules-wan2.png)
 
-  ![Firewall › Rules › LAN](./media/firewall-rules-lan.png)
-  ![Firewall › Rules › LAN, applied](./media/firewall-rules-lan2.png)
+**Firewall › Rules › WireGuard**: let the clients' traffic out of the tunnel.
 
-- **Firewall › Rules › WAN**: allow UDP port 51820 to the WAN address.
+| Field | Value |
+|---|---|
+| Action | Pass |
+| Protocol | any |
+| Source | `WireGuard net` |
+| Destination | any |
+| Description | Allow WireGuard clients |
 
-  ![Firewall › Rules › WAN](./media/firewall-rules-wan.png)
-  ![Firewall › Rules › WAN, applied](./media/firewall-rules-wan2.png)
+![Firewall › Rules › WireGuard](./media/firewall-rules-wireguard.png)
+
+**Firewall › Rules › LAN**: let `az-wg-vm1` start connections to the clients.
+
+| Field | Value |
+|---|---|
+| Action | Pass |
+| Protocol | any |
+| Source | `192.168.100.0/28` |
+| Destination | `10.10.10.0/24` |
+| Description | Allow vm-subnet to WireGuard clients |
+
+**Why three rules:** OPNsense checks rules on the interface where a connection *arrives*. Client connections arrive on WAN (the encrypted UDP packets) and then on WireGuard (the decrypted traffic). Replies from `az-wg-vm1` match the state those connections created, so they need no rule. But anything `az-wg-vm1` *starts* arrives on LAN, and the default LAN rule only covers `LAN net`, the trusted subnet (192.168.100.80/28), not `vm-subnet`.
+
+✅ **Checkpoint:** the three rules are loaded in the packet filter (`hn0` is WAN, `hn1` LAN).
+
+```bash
+opnrun 'pfctl -sr | grep pass | grep -e 51820 -e 10.10.10.0/24'
+```
+
+```text
+pass in quick on hn0 reply-to (hn0 192.168.100.65) inet proto udp from any to (hn0) port = 51820 keep state label "…"
+pass in quick on wg0 inet from 10.10.10.0/24 to any flags S/SA keep state label "…"
+pass in quick on hn1 inet from 192.168.100.0/28 to 10.10.10.0/24 flags S/SA keep state label "…"
+```
 
 ### 3e. Generate the client configuration
 
 **VPN › WireGuard › Peer generator**: set
 
-- **Endpoint**: `<OPNsense public IP>:51820`
-- **Name**: `wgclient-vm1`
-- **DNS server**: `8.8.8.8`
+| Field | Value |
+|---|---|
+| Instance | `wg-server` |
+| Endpoint | `<OPNsense public IP>:51820` |
+| Name | `wgclient-vm1` |
+| Address | `10.10.10.2/32` (the generator suggests the next free address) |
+| DNS servers | `8.8.8.8` |
 
 > ⚠️ Copy the generated configuration (highlighted below) to a text editor **before** you click **Store and generate next** and **Apply**. It contains the client's private key, and OPNsense doesn't show it again.
 
 ![VPN › WireGuard › Peer generator](./media/vpn-wireguard-peer-generator.png)
 
-✅ **Checkpoint:** **VPN › WireGuard › Peers** lists `wgclient-vm1`, and **VPN › WireGuard › Instances** shows your instance enabled.
+✅ **Checkpoint:** OPNsense knows the peer and the address it may use.
+
+```bash
+opnrun 'wg show wg0 allowed-ips'
+```
+
+```text
+<the client's public key>	10.10.10.2/32
+```
+
+**VPN › WireGuard › Peers** lists `wgclient-vm1` too.
 
 ![VPN › WireGuard › Peers](./media/vpn-wireguard-peers.png)
 
@@ -216,81 +437,111 @@ Do each part in the OPNsense web UI, and click **Apply** whenever OPNsense offer
 
 **What happens:** the script installs WireGuard, saves your configuration to `/etc/wireguard/wg0.conf` (readable only by root), brings up `wg0`, and enables it at boot.
 
-## Validate the lab
+**Why the serial console:** the configuration holds the client's private key. Pasting it into the VM's console keeps it off your disk and out of the Run Command history in Azure.
 
-### 1. From the client
+✅ **Checkpoint:** the tunnel is up, and the client reaches both OPNsense and `az-wg-vm1` through it.
 
 ```bash
-sudo wg show               # a recent "latest handshake" and growing transfer counters
-ip addr show wg0           # your tunnel address, for example 10.10.10.2
-ping -c 4 10.10.10.1       # OPNsense end of the tunnel
-ping -c 4 192.168.100.4    # az-wg-vm1, behind the firewall
+clientrun 'wg show wg0 | grep -e endpoint -e handshake; ping -c 2 -W 2 10.10.10.1 | grep transmitted; ping -c 2 -W 2 192.168.100.4 | grep transmitted'
 ```
 
-![Client validation](./media/wg-client-validation.png)
+```text
+  endpoint: <the OPNsense public IP>:51820
+  latest handshake: 12 seconds ago
+2 packets transmitted, 2 received, 0% packet loss, time 1001ms
+2 packets transmitted, 2 received, 0% packet loss, time 1002ms
+```
 
-### 2. On OPNsense
+## Validate the lab
 
-**VPN › WireGuard › Status** shows the peer with a recent handshake.
+| Test | Command | Expected |
+|---|---|---|
+| Tunnel from the client | `clientrun 'wg show wg0 latest-handshakes'` | The OPNsense public key and a recent Unix time |
+| Tunnel on OPNsense | `opnrun 'wg show wg0 endpoints'` | The client's public key and `<NAT gateway IP>:<port>` |
+| Client to the VM | `clientrun 'ping -c 2 -W 2 192.168.100.4'` | 0% packet loss |
+| VM to the client | `vmrun 'ping -c 2 -W 2 10.10.10.2'` | 0% packet loss (needs the LAN rule from 3d) |
+| Client's internet path | `clientrun 'curl -4 -s -m 8 ifconfig.io'` | The **OPNsense** public IP: the generated config sends everything (`0.0.0.0/0`) through the tunnel |
+| Routing in Azure | `az network nic show-effective-route-table -g lab-wg-nva -n az-wg-vm1VMNic -o table` | `User` `0.0.0.0/0` → `VirtualAppliance` 192.168.100.84 |
+
+In the web UI, **VPN › WireGuard › Status** shows the peer with a recent handshake, and **Firewall › Log Files › Live View**, filtered on `10.10.10.`, shows the client's packets passing the WireGuard rule.
 
 ![VPN › WireGuard › Status](./media/vpn-wireguard-status.png)
 
-**Firewall › Log Files › Live View**: filter on `10.10.10.` to watch the client's packets pass the WireGuard and LAN rules.
+From the client's serial console, `sudo wg show` and `ip addr show wg0` give the same picture.
 
-### 3. In Azure
-
-```bash
-az network nic show-effective-route-table -g lab-wg-nva -n az-wg-vm1VMNic -o table
-```
-
-Expect `0.0.0.0/0` with source `User` and next hop type `VirtualAppliance` (the OPNsense LAN IP). If your NIC has another name, list them with `az network nic list -g lab-wg-nva -o table`.
+![Client validation](./media/wg-client-validation.png)
 
 ## Troubleshooting
 
 | Symptom | Likely cause | Confirm | Fix |
 |---|---|---|---|
-| `apt` fails on the client | No outbound access (private subnet without the NAT gateway) | `curl -I https://archive.ubuntu.com` times out; `az network vnet subnet show -g lab-wg-client --vnet-name wg-client-vnet -n main --query natGateway` is empty | Rerun `2client-deploy.sh` or attach `wg-client-natgw` to the subnet ([details](https://learn.microsoft.com/azure/virtual-network/ip-services/default-outbound-access)) |
-| No handshake (`wg show` has no "latest handshake") | UDP 51820 blocked, or wrong endpoint or keys | NSG rule `allow-WGInbound`; OPNsense WAN rule; endpoint IP in `wg0.conf` | Fix the rule or endpoint; regenerate the peer if keys don't match |
-| Handshake OK, can't ping 10.10.10.1 | No WireGuard firewall rule | **Firewall › Log Files › Live View** shows blocks on the WireGuard interface | Add the rule from 3d |
-| Can ping 10.10.10.1, not 192.168.100.4 | Missing static routes, LAN rule source, or UDR | **System › Routes › Status**; Live View on LAN; effective routes on `az-wg-vm1` | Check 3a and 3d, and the `az-wg-UDR` association |
-| Web UI unreachable | Your public IP changed, or Cloud Shell's IP was used | `curl -4 ifconfig.io` vs. the `allow-https` rule | Update the rule's source IP |
+| `apt` fails on the client | No outbound access (private subnet without the NAT gateway) | `az network vnet subnet show -g lab-wg-client --vnet-name wg-client-vnet -n main --query natGateway` is empty | Rerun `2client-deploy` or attach `wg-client-natgw` to the subnet ([details](https://learn.microsoft.com/azure/virtual-network/ip-services/default-outbound-access)) |
+| No handshake (`wg show` has no "latest handshake") | UDP 51820 blocked, or wrong endpoint or keys | NSG rule `allow-WGInbound`; `opnrun 'pfctl -sr \| grep 51820'`; endpoint IP in `wg0.conf` | Add the WAN rule (3d); fix the endpoint; regenerate the peer if keys don't match |
+| Handshake OK, can't ping 10.10.10.1 | No WireGuard firewall rule, or the client's address isn't in the peer's allowed IPs | Live View shows blocks on the WireGuard interface; `opnrun 'wg show wg0 allowed-ips'` | Add the rule from 3d; fix the peer's address |
+| Can ping 10.10.10.1, not 192.168.100.4 | Missing static routes or UDR | `opnrun 'netstat -rn -f inet'` (3a); effective routes on `az-wg-vm1` (Step 1) | Add the routes (3a); re-associate `az-wg-UDR` with `vm-subnet` |
+| Client reaches the VM, VM can't reach the client | No LAN rule for `vm-subnet` | Live View shows the VM's packets blocked on LAN | Add the LAN rule from 3d |
+| Web UI unreachable | Your public IP changed, or Cloud Shell's IP was used | `curl -4 ifconfig.io` vs. the source of `allow-https` in `az-wg-nva-nsg` | Update the rule's source IP |
 | Pings work, large transfers stall | Packets too big for the tunnel (MTU) | Small `curl` requests work, large downloads hang | Set `MTU = 1380` in the `[Interface]` section of `wg0.conf`, then restart `wg0` |
+| `vmrun`, `opnrun` or `clientrun` isn't recognized | The helpers are defined per shell window | – | Paste the helper block for your shell again ([Prerequisites](#three-helpers-for-the-checkpoints)) |
+| PowerShell: "running scripts is disabled" | Execution policy | `Get-ExecutionPolicy` | `Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass` |
 
-**Useful commands on OPNsense** (console or SSH): `wg show`, `netstat -rn`, `clog -f /var/log/system/latest.log` (or **System › Log Files**).
+**Useful OPNsense commands** (read-only, through `opnrun` or the serial console): `wg show`, `pfctl -sr` (filter rules), `pfctl -s nat` (NAT rules), `netstat -rn -f inet` (routes).
 
 ## Clean up
 
+Bash:
+
 ```bash
 ./3cleanup.sh
+```
+
+PowerShell:
+
+```powershell
+./3cleanup.ps1
 ```
 
 It asks for confirmation, then deletes the `lab-wg-nva` and `lab-wg-client` resource groups in the background.
 
 ## Challenges
 
-**1. Split tunnel.** The peer generator puts `AllowedIPs = 0.0.0.0/0` in the client config, so all client traffic goes through OPNsense. Change it to `10.10.10.0/24, 192.168.100.0/24` and restart `wg0` (`sudo wg-quick down wg0 && sudo wg-quick up wg0`).
+**1. Split tunnel.** The peer generator puts `AllowedIPs = 0.0.0.0/0` in the client config, so all client traffic goes through OPNsense. In the serial console, change it to `10.10.10.0/24, 192.168.100.0/24` in `/etc/wireguard/wg0.conf` and restart `wg0` (`sudo wg-quick down wg0 && sudo wg-quick up wg0`).
 
 <details><summary>What to observe</summary>
 
-`curl -4 ifconfig.io` on the client now shows the NAT gateway IP instead of the OPNsense IP, while `ping 192.168.100.4` still works. That's cryptokey routing at work.
+`clientrun 'curl -4 -s ifconfig.io'` now shows the NAT gateway IP instead of the OPNsense IP, while `ping 192.168.100.4` still works. That's cryptokey routing at work: `AllowedIPs` on the client decides what goes into the tunnel.
 
 </details>
 
-**2. Second client.** Run `./2client-deploy.sh` again with 2 VMs, generate a peer for `wgclient-vm2`, and ping from one client to the other's tunnel address.
+**2. Second client.** Run `2client-deploy` again with 2 VMs, generate a peer for `wgclient-vm2`, and ping from one client to the other's tunnel address.
 
 <details><summary>Hint</summary>
 
-Client-to-client traffic enters and leaves on the WireGuard interface. Which firewall rule allows it, and how would you block it?
+Client-to-client traffic enters *and* leaves on the WireGuard interface, so the WireGuard rule from 3d allows it. To block it, add a **Block** rule above it with source and destination `WireGuard net`.
 
 </details>
 
-**3. Least privilege on the LAN.** Replace the `any` source in the LAN rule with an alias for `192.168.100.0/24`. Does the tunnel still work? Why was `LAN net` not enough?
-
-**4. Break it on purpose.** Remove the subnet association of `az-wg-UDR` (`az network vnet subnet update -g lab-wg-nva --vnet-name az-wg-vnet -n vm-subnet --remove routeTable`) and ping `192.168.100.4` from the client.
+**3. Which side needs the LAN rule?** Disable the LAN rule from 3d and **Apply**. Ping `az-wg-vm1` from the client, then the client from `az-wg-vm1` (`vmrun 'ping -c 2 -W 2 10.10.10.2'`).
 
 <details><summary>What to observe</summary>
 
-The echo requests arrive at `az-wg-vm1`, but its replies to 10.10.10.x go to Azure's default routing and never reach OPNsense. This is asymmetric routing, the most common NVA problem in Azure. Re-associate the route table to fix it.
+The client still reaches the VM: the VM's replies match the state OPNsense created when the client's packets arrived on the WireGuard interface. The VM can't reach the client: its echo requests start a *new* connection on LAN, and nothing there allows `vm-subnet`. A rule is needed where a connection starts, not where its replies come back. Enable the rule again.
+
+</details>
+
+**4. Break the return path.** Remove the subnet association of `az-wg-UDR` and ping `192.168.100.4` from the client:
+
+```bash
+az network vnet subnet update -g lab-wg-nva --vnet-name az-wg-vnet -n vm-subnet --remove routeTable -o none
+```
+
+<details><summary>What to observe</summary>
+
+The echo requests arrive at `az-wg-vm1`, but its replies to 10.10.10.x follow Azure's default routing and never reach OPNsense. This is asymmetric routing, the most common NVA problem in Azure. Re-associate the route table to fix it:
+
+```bash
+az network vnet subnet update -g lab-wg-nva --vnet-name az-wg-vnet -n vm-subnet --route-table az-wg-UDR -o none
+```
 
 </details>
 
@@ -300,6 +551,7 @@ The echo requests arrive at `az-wg-vm1`, but its replies to 10.10.10.x go to Azu
 - Generate client keys on the client and give OPNsense only the public key, so private keys never travel.
 - Use split tunneling unless you need to inspect all client traffic.
 - Run two OPNsense firewalls for availability (see the [ILB lab](../branch/)).
+- Limit who has Run Command and Contributor rights on the firewall VM: both give root access.
 
 ## References
 
@@ -314,17 +566,24 @@ The echo requests arrive at `az-wg-vm1`, but its replies to 10.10.10.x go to Azu
 - [WireGuard road warrior setup](https://docs.opnsense.org/manual/how-tos/wireguard-client.html)
 - [WireGuard site-to-site setup](https://docs.opnsense.org/manual/how-tos/wireguard-s2s.html)
 - [Routes](https://docs.opnsense.org/manual/routes.html) · [Firewall rules](https://docs.opnsense.org/manual/firewall.html) · [Interfaces](https://docs.opnsense.org/manual/other-interfaces.html)
-- [OPNsense API](https://docs.opnsense.org/development/api.html)
 
 **Azure**
 
 - [Virtual network traffic routing (UDRs)](https://learn.microsoft.com/azure/virtual-network/virtual-networks-udr-overview)
 - [Network security groups](https://learn.microsoft.com/azure/virtual-network/network-security-groups-overview)
+- [Enable IP forwarding on a network interface](https://learn.microsoft.com/azure/virtual-network/virtual-network-network-interface#enable-or-disable-ip-forwarding)
 - [Deploy highly available NVAs](https://learn.microsoft.com/azure/architecture/networking/guide/network-virtual-appliance-high-availability)
 - [Default outbound access](https://learn.microsoft.com/azure/virtual-network/ip-services/default-outbound-access)
 - [What is Azure NAT Gateway?](https://learn.microsoft.com/azure/nat-gateway/nat-overview)
 - [Diagnose a VM routing problem](https://learn.microsoft.com/azure/virtual-network/diagnose-network-routing-problem)
+- [Run scripts in a Linux VM with Run Command](https://learn.microsoft.com/azure/virtual-machines/linux/run-command)
 - [Serial console for Linux](https://learn.microsoft.com/troubleshoot/azure/virtual-machines/linux/serial-console-linux)
+- [Install the Azure CLI](https://learn.microsoft.com/cli/azure/install-azure-cli) · [Azure CLI in PowerShell: quoting differences](https://learn.microsoft.com/cli/azure/use-azure-cli-successfully-powershell)
+
+**PowerShell**
+
+- [Installing PowerShell](https://learn.microsoft.com/powershell/scripting/install/installing-powershell)
+- [about_Execution_Policies](https://learn.microsoft.com/powershell/module/microsoft.powershell.core/about/about_execution_policies)
 
 **Standards**
 

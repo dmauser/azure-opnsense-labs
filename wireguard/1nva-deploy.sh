@@ -26,7 +26,7 @@ fi
 
 # Capture local public IP: the OPNsense web UI is reachable only from this address
 mypip=$(curl -4 -s --max-time 10 ifconfig.io) || true
-if [[ -z "$mypip" ]]; then
+if ! [[ "$mypip" =~ ^[0-9]{1,3}(\.[0-9]{1,3}){3}$ ]]; then
     echo "Error: Could not determine your public IP. Set mypip in this script to the address you browse from." >&2
     exit 1
 fi
@@ -56,6 +56,7 @@ done
 # Record script start time
 start_time=$(date +%s)
 echo "Script started at $(date)"
+echo "Deploying the WireGuard lab firewall to $rg in $location. Web UI allowed from $mypip only."
 
 # Ensure the resource group exists, create if not
 if [ "$(az group exists --name "$rg")" != "true" ]; then
