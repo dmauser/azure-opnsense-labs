@@ -42,8 +42,9 @@ Read the lab's README and every script, then check each item. Report each failur
 ```bash
 for f in <lab>/*.sh; do bash -n "$f"; done
 git ls-files --eol '<lab>/*.sh'          # every line shows i/lf
-git grep -nE "abc123|<prv>|\\\$2[aby]\\\$"
 ```
+
+Also run the secrets grep in CLAUDE.md ("Checking changes"). It isn't repeated here, because CI would flag its own pattern.
 
 ```powershell
 Get-ChildItem <lab>/*.ps1 | ForEach-Object { $e = $null; [void][System.Management.Automation.Language.Parser]::ParseFile($_.FullName, [ref]$null, [ref]$e); if ($e) { "$($_.Name): $e" } }
