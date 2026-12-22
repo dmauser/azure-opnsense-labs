@@ -259,7 +259,7 @@ PowerShell:
 - creates `branch1-nva-nsg`, which allows HTTPS only from your public IP, IKE/IPsec (UDP 500 and 4500), and private (RFC 1918) traffic, and applies it to the `untrusted` and `trusted` subnets;
 - adds the route table `branch1-UDR`, which sends all `vm-subnet` traffic to the OPNsense LAN NIC.
 
-It prints the web UI address at the end. Everything opnazure creates (the firewall VM and its disk, NICs and public IP) is tagged `deployedBy: opnazure` and `scenario: TwoNics`: `az resource list -g lab-vng-opn --tag deployedBy=opnazure -o table` lists it.
+It waits until OPNsense has finished installing (about 10 minutes), then prints the web UI address. Everything opnazure creates (the firewall VM and its disk, NICs and public IP) is tagged `deployedBy: opnazure` and `scenario: TwoNics`: `az resource list -g lab-vng-opn --tag deployedBy=opnazure -o table` lists it.
 
 ✅ **Checkpoint 1:** OPNsense runs and its web UI answers.
 
@@ -516,9 +516,12 @@ opnrun 'sysctl net.route.multipath; netstat -rn -f inet | grep ^10.0.'
 ```text
 net.route.multipath: 0
 10.0.0.0/24        169.254.21.1       UG1          ipsec1
+10.0.0.0/8         192.168.100.81     UGS             hn1
 10.0.1.0/24        169.254.21.1       UG1          ipsec1
 10.0.2.0/24        169.254.21.1       UG1          ipsec1
 ```
+
+The `/24` routes come from BGP. The `10.0.0.0/8` route is one of the config's static routes through the LAN gateway; the more specific `/24`s win.
 
 So traffic from the branch to Azure uses one tunnel at a time, while traffic from Azure to the branch uses both: each gateway instance sends over its own tunnel. Either tunnel can carry everything if the other fails (challenge 1).
 
@@ -649,11 +652,13 @@ The ping loses about 25–30 packets, then carries on: that's the BGP hold time 
 
 </details>
 
-**2. Advertise a new branch network.** Add `192.168.200.0/24` to the BGP networks on OPNsense (**Routing › BGP**), with a matching route (a second loopback works).
+**2. Advertise a new branch network.** In **Routing › BGP**, add `192.168.200.0/24` to **Network** and apply. Check `list-learned-routes` (Validation 2) and the spoke's effective routes. Then tick **Network Import-Check**, apply, and check again.
 
 <details><summary>What to observe</summary>
 
-Without touching Azure, the prefix appears in `list-learned-routes` and in the spokes' effective routes. That's the case for BGP over static routes.
+Without touching Azure, `192.168.200.0/24` appears on both gateway instances and in the spoke's effective routes, although nothing in the branch uses it. That's the case for BGP over static routes, and also its risk: this config turns off the network import check, so FRR advertises every network you list, whether or not it can reach it.
+
+With the check on, FRR advertises only networks that exactly match a route in its table, and *both* prefixes disappear, even `192.168.100.0/24`: the firewall only has its `/28` subnets and the broader static routes, no exact `/24`. Branch connectivity stops. That's why the lab turns the check off. In production, leave it on and add a static route that matches each advertised network exactly, so you never advertise a network you can't reach. Untick the check, remove `192.168.200.0/24` and apply to restore the lab.
 
 </details>
 

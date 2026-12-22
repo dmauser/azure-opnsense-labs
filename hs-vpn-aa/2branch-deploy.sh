@@ -210,6 +210,25 @@ az network vnet subnet update --name "$existingUntrustedSubnetName" --resource-g
 echo "Waiting for $branchname-vm1 to finish provisioning..."
 az vm wait -g "$rg" -n "$branchname-vm1" --created --timeout 900 -o none
 
+# The script deployed OPNsense with --no-wait: wait until it has finished installing
+echo "Waiting for the OPNsense deployment to finish (about 10 minutes)..."
+deadline=$(( $(date +%s) + 30 * 60 ))
+while true; do
+    status=$(az deployment group show --name "$virtualMachineName-$scenarioOption" --resource-group "$rg" \
+        --query properties.provisioningState -o tsv 2>/dev/null || echo "NotFound")
+    echo "  OPNsense deployment status: $status"
+    if [ "$status" = "Succeeded" ]; then
+        break
+    elif [ "$status" = "Failed" ] || [ "$status" = "Canceled" ]; then
+        echo "Error: OPNsense deployment ended with status '$status'." >&2
+        exit 1
+    elif (( $(date +%s) > deadline )); then
+        echo "Error: OPNsense deployment did not finish within 30 minutes." >&2
+        exit 1
+    fi
+    sleep 30
+done
+
 # Enable boot diagnostics for branch VMs
 echo "Enabling boot diagnostics for branch VMs..."
 vm_ids=$(az vm list -g "$rg" --query "[?contains(name, '$branchname')].id" -o tsv | tr '\n' ' ')

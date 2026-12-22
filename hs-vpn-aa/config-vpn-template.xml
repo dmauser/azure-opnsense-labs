@@ -1568,22 +1568,29 @@
         <enabled>0</enabled>
         <neighbors/>
       </bfd>
-      <bgp version="1.1.0">
+      <bgp version="1.1.5" description="BGP Routing configuration">
         <enabled>1</enabled>
         <asnumber>65100</asnumber>
         <distance/>
         <routerid/>
         <graceful>0</graceful>
         <networkimportcheck>0</networkimportcheck>
+        <enforce_first_as>1</enforce_first_as>
         <logneighborchanges>0</logneighborchanges>
         <networks>192.168.100.0/24</networks>
+        <bestpath/>
+        <maximumpaths/>
+        <maximumpathsibgp/>
         <neighbors>
           <neighbor uuid="ee11346d-b2cd-4bb5-95d7-05c63174c12f">
             <enabled>1</enabled>
             <description/>
             <address>169.254.21.1</address>
+            <family>ipv4</family>
             <remote_as_mode/>
             <remoteas>65515</remoteas>
+            <localas/>
+            <localasoptions/>
             <password/>
             <weight/>
             <localip/>
@@ -1592,18 +1599,20 @@
             <nexthopself>0</nexthopself>
             <nexthopselfall>0</nexthopselfall>
             <multihop>0</multihop>
-            <multiprotocol>0</multiprotocol>
             <rrclient>0</rrclient>
             <soft_reconfiguration_inbound>0</soft_reconfiguration_inbound>
             <bfd>0</bfd>
+            <bfd_strict>0</bfd_strict>
             <keepalive>10</keepalive>
             <holddown>30</holddown>
             <connecttimer>10</connecttimer>
             <defaultoriginate>0</defaultoriginate>
             <asoverride>0</asoverride>
+            <removeprivateas/>
             <allowas_in/>
             <disable_connected_check>0</disable_connected_check>
             <attributeunchanged/>
+            <capabilities/>
             <linkedPrefixlistIn/>
             <linkedPrefixlistOut/>
             <linkedRoutemapIn/>
@@ -1614,8 +1623,11 @@
             <enabled>1</enabled>
             <description/>
             <address>169.254.21.2</address>
+            <family>ipv4</family>
             <remote_as_mode/>
             <remoteas>65515</remoteas>
+            <localas/>
+            <localasoptions/>
             <password/>
             <weight/>
             <localip/>
@@ -1624,18 +1636,20 @@
             <nexthopself>0</nexthopself>
             <nexthopselfall>0</nexthopselfall>
             <multihop>0</multihop>
-            <multiprotocol>0</multiprotocol>
             <rrclient>0</rrclient>
             <soft_reconfiguration_inbound>0</soft_reconfiguration_inbound>
             <bfd>0</bfd>
+            <bfd_strict>0</bfd_strict>
             <keepalive>10</keepalive>
             <holddown>30</holddown>
             <connecttimer>10</connecttimer>
             <defaultoriginate>0</defaultoriginate>
             <asoverride>0</asoverride>
+            <removeprivateas/>
             <allowas_in/>
             <disable_connected_check>0</disable_connected_check>
             <attributeunchanged/>
+            <capabilities/>
             <linkedPrefixlistIn/>
             <linkedPrefixlistOut/>
             <linkedRoutemapIn/>
@@ -2000,24 +2014,24 @@
   <gateways>
     
   </gateways>
-  <staticroutes version="1.0.0">
+  <staticroutes version="1.0.1" description="Static routes">
     <route uuid="93ced6ed-73eb-4463-8bb1-c102c70dae6e">
       <network>10.0.0.0/8</network>
       <gateway>LAN_GW</gateway>
       <descr/>
-      <disabled>0</disabled>
+      <enabled>1</enabled>
     </route>
     <route uuid="f094c246-dcd3-467a-9c3d-622204839e55">
       <network>192.168.0.0/16</network>
       <gateway>LAN_GW</gateway>
       <descr/>
-      <disabled>0</disabled>
+      <enabled>1</enabled>
     </route>
     <route uuid="075b60bc-2dff-4c38-8cf2-72c80a081b93">
       <network>172.16.0.0/12</network>
       <gateway>LAN_GW</gateway>
       <descr/>
-      <disabled>0</disabled>
+      <enabled>1</enabled>
     </route>
   </staticroutes>
   <hasync version="1.0.2">

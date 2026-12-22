@@ -202,6 +202,20 @@ Invoke-AzCli network vnet subnet update --name $existingUntrustedSubnetName --re
 # The test VM reaches nothing until the tunnels are up, so it gets no extensions.
 Write-Host "Waiting for $vmName to finish provisioning..."
 Invoke-AzCli vm wait -g $rg -n $vmName --created --timeout 900 -o none
+
+# The script deployed OPNsense with --no-wait: wait until it has finished installing
+Write-Host 'Waiting for the OPNsense deployment to finish (about 10 minutes)...'
+$opnDeadline = (Get-Date).AddMinutes(30)
+while ($true) {
+    $status = Invoke-AzQuiet deployment group show --name "$virtualMachineName-$scenarioOption" --resource-group $rg `
+        --query properties.provisioningState -o tsv
+    if ($LASTEXITCODE -ne 0 -or -not $status) { $status = 'NotFound' }
+    Write-Host "  OPNsense deployment status: $status"
+    if ($status -eq 'Succeeded') { break }
+    if ($status -in 'Failed', 'Canceled') { throw "OPNsense deployment ended with status '$status'." }
+    if ((Get-Date) -gt $opnDeadline) { throw 'OPNsense deployment did not finish within 30 minutes.' }
+    Start-Sleep -Seconds 30
+}
 Write-Host "Enabling boot diagnostics on $vmName..."
 Invoke-AzQuiet vm boot-diagnostics enable -g $rg -n $vmName -o none
 if ($LASTEXITCODE -ne 0) { Write-Warning "Could not enable boot diagnostics on $vmName." }
