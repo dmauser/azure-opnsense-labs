@@ -20,7 +20,7 @@ Most enterprise networks in Azure are hybrid: a hub VNet connected to branches a
 | [**OPNsense 101: your first firewall in Azure**](opnsense-101/) | One OPNsense firewall and a private Ubuntu VM that reaches the internet and serves a web page only through it | UDRs and effective routes, firewall rules and aliases, block vs. reject, source and destination NAT, NSGs around an NVA | 100 | ~60 min | ~$0.09/h |
 | [**Active/Active VPN Gateway with BGP**](hs-vpn-aa/) | Hub and spoke in Azure, connected to an OPNsense branch over two IPsec tunnels | Active/active gateways, route-based (VTI) IPsec, BGP over APIPA, route propagation | 300 | ~90 min | ~$0.64/h |
 | [**WireGuard remote access**](wireguard/) | OPNsense in Azure as a WireGuard server, with Linux clients | WireGuard keys and peers, tunnel addressing, NVA routing with UDRs, firewall rules | 200 | ~60 min | ~$0.21/h |
-| [**OPNsense pair behind an internal load balancer**](branch/) | Two OPNsense firewalls behind an Azure Standard Load Balancer with HA ports | NVA high availability, HA ports, health probes, symmetric routing | 300 | ~45 min | ~$0.26/h |
+| [**OPNsense pair behind an internal load balancer**](branch/) | Two OPNsense firewalls behind an Azure Standard Load Balancer with HA ports | NVA high availability, HA ports, health probes, symmetric routing | 300 | ~45 min | ~$0.25/h |
 | [**Gateway Load Balancer with an OPNsense HA pair**](https://github.com/dmauser/azure-gateway-lb)† | A public app whose traffic is chained through two active-active OPNsense firewalls by a Gateway Load Balancer | GLB chaining, VXLAN tunnels, transparent NVA insertion, HA config sync, IDS/IPS | 300 | ~90 min | ~$0.19/h‡ |
 
 \* Approximate pay-as-you-go cost in West US 3, checked December 2026. Prices change: check the [Azure pricing calculator](https://azure.microsoft.com/pricing/calculator/).
@@ -131,7 +131,7 @@ You need these for every lab:
 | Requirement | Details |
 |---|---|
 | **Azure subscription** | Contributor on the subscription. The OPNsense template accepts the FreeBSD Marketplace image terms at subscription scope. |
-| **A shell** | Bash: [Azure Cloud Shell](https://learn.microsoft.com/azure/cloud-shell/overview) (nothing to install), Linux, macOS or WSL. PowerShell (Windows PowerShell 5.1 or PowerShell 7) works for labs that ship `.ps1` scripts, starting with [OPNsense 101](opnsense-101/). |
+| **A shell** | Bash: [Azure Cloud Shell](https://learn.microsoft.com/azure/cloud-shell/overview) (nothing to install), Linux, macOS or WSL. PowerShell: Windows PowerShell 5.1 or PowerShell 7. Every lab ships each numbered script in both shells (`.sh` and `.ps1`). |
 | **Azure CLI** | [Install](https://learn.microsoft.com/cli/azure/install-azure-cli), then `az login` and `az account set --subscription "<name-or-id>"` |
 | **Your public IP** | Scripts allow the OPNsense web UI only from the IP that runs them. In Cloud Shell, set `mypip` in the script to the IP you browse from. |
 | **Basic knowledge** | IP addressing and subnets, what a VNet is. Each lab explains the rest. |

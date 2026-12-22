@@ -5,7 +5,7 @@ description: Draw or redesign a lab's architecture diagram in draw.io with Azure
 
 # Lab diagram
 
-Diagrams are generated from a short Python script, so the grid stays exact and the diagram is easy to change. [example-opnsense-101.py](example-opnsense-101.py) builds [opnsense-101/diagram.drawio](../../../opnsense-101/diagram.drawio): copy it and change the shapes.
+Diagrams are generated from a short Python script, so the grid stays exact and the diagram is easy to change. [example-opnsense-101.py](example-opnsense-101.py) builds [opnsense-101/diagram.drawio](../../../opnsense-101/diagram.drawio): copy it and change the shapes. The other labs' diagrams come from `gen-<lab>.py`, which share the building blocks in [drawio_lib.py](drawio_lib.py) (subnet cards, firewall card, Ubuntu tile, paths, legend): run `python .claude/skills/lab-diagram/gen-<lab>.py` from the repo root.
 
 ## House style
 

@@ -13,23 +13,25 @@ if ! command -v az &>/dev/null; then
 fi
 
 # Prompt for location
-read -p "Enter the location (default: westus3): " location
+read -r -p "Enter the location (default: westus3): " location
 location=${location:-westus3}
 
 # Prompt for username
-read -p "Enter your username (default: azureuser): " username
+read -r -p "Enter your username (default: azureuser): " username
 username=${username:-azureuser}
 
 # Prompt for password with confirmation
 while true; do
-    read -s -p "Enter your password: " password
+    read -r -s -p "Enter your password: " password
     echo
-    read -s -p "Confirm your password: " password_confirm
+    read -r -s -p "Confirm your password: " password_confirm
     echo
-    if [ "$password" = "$password_confirm" ]; then
-        break
-    else
+    if [ "$password" != "$password_confirm" ]; then
         echo "Passwords do not match. Please try again."
+    elif [ "${#password}" -lt 12 ]; then
+        echo "Use at least 12 characters (Azure VM password rules)."
+    else
+        break
     fi
 done
 

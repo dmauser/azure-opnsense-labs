@@ -50,6 +50,14 @@ function Invoke-AzCli {
     $output
 }
 
+# Probe az without failing: Windows PowerShell 5.1 turns native stderr into a
+# terminating error under $ErrorActionPreference = 'Stop', even with 2>$null.
+function Invoke-AzQuiet {
+    $prev = $ErrorActionPreference
+    $ErrorActionPreference = 'Continue'
+    try { & az @args 2>$null } finally { $ErrorActionPreference = $prev }
+}
+
 # Verify Azure CLI is available
 if (-not (Get-Command az -ErrorAction SilentlyContinue)) {
     throw 'Azure CLI (az) is not installed or not in PATH.'
@@ -227,8 +235,8 @@ Invoke-AzCli vm wait -g $rg -n $vmName --created --timeout 900 -o none
 Write-Host 'Monitoring OPNsense deployment status...'
 $deadline = (Get-Date).AddMinutes($maxWaitMinutes)
 while ($true) {
-    $status = az deployment group show --name "$virtualMachineName-$scenarioOption" --resource-group $rg `
-        --query properties.provisioningState -o tsv 2>$null
+    $status = Invoke-AzQuiet deployment group show --name "$virtualMachineName-$scenarioOption" --resource-group $rg `
+        --query properties.provisioningState -o tsv
     if ($LASTEXITCODE -ne 0 -or -not $status) { $status = 'NotFound' }
     Write-Host "  Deployment status: $status"
     if ($status -eq 'Succeeded') { Write-Host 'Deployment succeeded.'; break }
@@ -239,7 +247,7 @@ while ($true) {
 
 # Enable boot diagnostics (serial console) on the test VM. The OPNsense template already enables it.
 Write-Host "Enabling boot diagnostics on $vmName..."
-az vm boot-diagnostics enable -g $rg -n $vmName -o none
+Invoke-AzQuiet vm boot-diagnostics enable -g $rg -n $vmName -o none
 if ($LASTEXITCODE -ne 0) { Write-Warning "Could not enable boot diagnostics on $vmName." }
 
 $opnpip = Invoke-AzCli network public-ip show -g $rg -n "$virtualMachineName-PublicIP" --query ipAddress -o tsv

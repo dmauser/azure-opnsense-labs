@@ -1,6 +1,7 @@
 ### AZ CLI
 # Run this file section by section (paste each block into bash, or use the
-# Azure CLI Tools extension in VS Code). It is not meant to run end to end.
+# Azure CLI Tools extension in VS Code). It is not meant to run end to end:
+# 1deploy.sh (Bash) and 1deploy.ps1 (PowerShell) run the same commands in one go.
 az login
 # List all your subscriptions
 az account list -o table --query "[].{Name:name, IsDefault:isDefault}"
@@ -19,8 +20,10 @@ read -r -s -p "Enter the VM and OPNsense root password (12+ characters): " passw
 vmsize=Standard_DS1_v2
 max_wait_minutes=45
 mypip=$(curl -4 -s --max-time 10 ifconfig.io) # In Cloud Shell, set this to your own public IP instead
-[[ -z "$mypip" ]] && echo "Set mypip to your public IP before continuing: the HTTPS rule must not allow any source."
+[[ "$mypip" =~ ^[0-9]{1,3}(\.[0-9]{1,3}){3}$ ]] || echo "STOP: set mypip to your public IP before continuing. The HTTPS rule must never allow any source."
 vmsubnetprefix=192.168.100.0/28
+lbfrontendip=192.168.100.40 # Static, so the UDR and the README can name it
+vmip=192.168.100.4
 
 ######### OPNsense parameters
 scenarioOption="TwoNics"
@@ -89,25 +92,17 @@ for nva in "$nva1" "$nva2"; do
   done
 done
 
-# Add NSG and rules
+# Add NSG and rules: web UI only from your IP, plus traffic from the VNet (what the firewalls forward)
 az network nsg create -g "$rg" --name "$location-default-nsg" --location "$location" -o none
-if [[ -n "$mypip" ]]; then
-  az network nsg rule create -g "$rg" --nsg-name "$location-default-nsg" -n 'default-allow-https' --direction Inbound --priority 310 \
-    --source-address-prefixes "$mypip" --source-port-ranges '*' --destination-address-prefixes '*' --destination-port-ranges 443 \
-    --access Allow --protocol Tcp --description "Allow inbound HTTPS from the deployer IP only" --output none
-else
-  echo "Skipped the HTTPS rule: set mypip and rerun this block."
-fi
+az network nsg rule create -g "$rg" --nsg-name "$location-default-nsg" -n 'default-allow-https' --direction Inbound --priority 310 \
+  --source-address-prefixes "$mypip" --source-port-ranges '*' --destination-address-prefixes '*' --destination-port-ranges 443 \
+  --access Allow --protocol Tcp --description "Allow inbound HTTPS from the deployer IP only" --output none
 az network nsg rule create -g "$rg" --nsg-name "$location-default-nsg" -n 'default-allow-vnetoutany' --direction Inbound --priority 320 \
   --source-address-prefixes VirtualNetwork --source-port-ranges '*' --destination-address-prefixes '*' --destination-port-ranges '*' \
   --access Allow --protocol '*' --description "Allow inbound VNet to any for NVA routing out" --output none
-az network nsg rule create -g "$rg" --nsg-name "$location-default-nsg" -n allow-udp500 --priority 330 \
-  --source-address-prefixes '*' --destination-address-prefixes '*' --destination-port-ranges 500 --direction Inbound --access Allow --protocol Udp -o none
-az network nsg rule create -g "$rg" --nsg-name "$location-default-nsg" -n allow-udp4500 --priority 340 \
-  --source-address-prefixes '*' --destination-address-prefixes '*' --destination-port-ranges 4500 --direction Inbound --access Allow --protocol Udp -o none
 
 # Enforce the NSG on the OPNsense subnets instead of the NICs
-for subnet in "$existingTrustedSubnetName" "$existingUntrustedSubnetName"; do
+for subnet in main "$existingTrustedSubnetName" "$existingUntrustedSubnetName"; do
   az network vnet subnet update --name "$subnet" --resource-group "$rg" --vnet-name "$virtualNetworkName" \
     --network-security-group "$location-default-nsg" -o none
 done
@@ -119,7 +114,8 @@ done
 # Deploy the internal load balancer in front of both NVAs
 echo "Deploying the internal load balancer..."
 az network lb create -g "$rg" --name "$branchname-nvalb" --sku Standard --frontend-ip-name frontendip1 \
-  --backend-pool-name nvabackend --vnet-name "$virtualNetworkName" --subnet "$existingTrustedSubnetName" -o none
+  --backend-pool-name nvabackend --vnet-name "$virtualNetworkName" --subnet "$existingTrustedSubnetName" \
+  --private-ip-address "$lbfrontendip" -o none
 az network lb probe create -g "$rg" --lb-name "$branchname-nvalb" --name httpsprobe --protocol tcp --port 443 -o none
 az network lb rule create -g "$rg" --lb-name "$branchname-nvalb" --name haportrule --protocol all \
   --frontend-ip-name frontendip1 --backend-pool-name nvabackend --probe-name httpsprobe \
@@ -131,28 +127,24 @@ for nva in "$nva1" "$nva2"; do
     --nic-name "$nva-Trusted-NIC" --resource-group "$rg" --lb-name "$branchname-nvalb" --output none
 done
 
-# Create the branch test VM
+# Create the branch test VM (no public IP: you reach it with Run Command)
 echo "Creating branch VM..."
-az vm create -n branch-vm1 -g "$rg" --image Ubuntu2204 --public-ip-sku Standard --size "$vmsize" -l "$location" \
-  --subnet main --vnet-name "$virtualNetworkName" --admin-username "$username" --admin-password "$password" \
-  --nsg "" --only-show-errors -o none
+az vm create -n branch-vm1 -g "$rg" --image Ubuntu2204 --size "$vmsize" -l "$location" \
+  --subnet main --vnet-name "$virtualNetworkName" --private-ip-address "$vmip" \
+  --admin-username "$username" --admin-password "$password" \
+  --nsg "" --public-ip-address "" --only-show-errors -o none
 
 # UDR: send branch traffic to the load balancer frontend
-nvalbip=$(az network lb show -g "$rg" -n "$branchname-nvalb" --query "frontendIPConfigurations[0].privateIPAddress" -o tsv)
 az network route-table create --name "rt-$branchname-to-nva" --resource-group "$rg" --location "$location" \
   --disable-bgp-route-propagation true --output none
 az network route-table route create --resource-group "$rg" --name default --route-table-name "rt-$branchname-to-nva" \
-  --address-prefix 0.0.0.0/0 --next-hop-type VirtualAppliance --next-hop-ip-address "$nvalbip" --output none
-if [[ -n "$mypip" ]]; then
-  az network route-table route create --resource-group "$rg" --name exception --route-table-name "rt-$branchname-to-nva" \
-    --address-prefix "$mypip/32" --next-hop-type Internet --output none
-fi
+  --address-prefix 0.0.0.0/0 --next-hop-type VirtualAppliance --next-hop-ip-address "$lbfrontendip" --output none
 az network vnet subnet update --vnet-name "$virtualNetworkName" -g "$rg" --name main \
-  --route-table "rt-$branchname-to-nva" --network-security-group "$location-default-nsg" --output none
+  --route-table "rt-$branchname-to-nva" --output none
 
 # Enable boot diagnostics for all VMs in the resource group (serial console)
 echo "Enabling boot diagnostics..."
-az vm boot-diagnostics enable --ids $(az vm list -g "$rg" --query "[].id" -o tsv) -o none
+az vm boot-diagnostics enable -g "$rg" -n branch-vm1 -o none
 
 # Shut every VM down at 04:00 UTC to limit cost
 for vm in $(az vm list -g "$rg" --query "[].name" -o tsv); do
