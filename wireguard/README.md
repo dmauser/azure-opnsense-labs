@@ -286,7 +286,7 @@ Client-to-client traffic enters and leaves on the WireGuard interface. Which fir
 
 **3. Least privilege on the LAN.** Replace the `any` source in the LAN rule with an alias for `192.168.100.0/24`. Does the tunnel still work? Why was `LAN net` not enough?
 
-**4. Break it on purpose.** Remove the subnet association of `az-wg-UDR` (`az network vnet subnet update -g lab-wg-nva --vnet-name az-wg-vnet -n vm-subnet --route-table ""`) and ping `192.168.100.4` from the client.
+**4. Break it on purpose.** Remove the subnet association of `az-wg-UDR` (`az network vnet subnet update -g lab-wg-nva --vnet-name az-wg-vnet -n vm-subnet --remove routeTable`) and ping `192.168.100.4` from the client.
 
 <details><summary>What to observe</summary>
 

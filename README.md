@@ -17,13 +17,14 @@ Most enterprise networks in Azure are hybrid: a hub VNet connected to branches a
 
 | Lab | What you build | You'll learn | Level | Time | Cost* |
 |---|---|---|:---:|:---:|:---:|
+| [**OPNsense 101: your first firewall in Azure**](opnsense-101/) | One OPNsense firewall and a private Ubuntu VM that reaches the internet and serves a web page only through it | UDRs and effective routes, firewall rules and aliases, block vs. reject, source and destination NAT, NSGs around an NVA | 100 | ~60 min | ~$0.09/h |
 | [**Active/Active VPN Gateway with BGP**](hs-vpn-aa/) | Hub and spoke in Azure, connected to an OPNsense branch over two IPsec tunnels | Active/active gateways, route-based (VTI) IPsec, BGP over APIPA, route propagation | 300 | ~90 min | ~$0.64/h |
 | [**WireGuard remote access**](wireguard/) | OPNsense in Azure as a WireGuard server, with Linux clients | WireGuard keys and peers, tunnel addressing, NVA routing with UDRs, firewall rules | 200 | ~60 min | ~$0.21/h |
 | [**OPNsense pair behind an internal load balancer**](branch/) | Two OPNsense firewalls behind an Azure Standard Load Balancer with HA ports | NVA high availability, HA ports, health probes, symmetric routing | 300 | ~45 min | ~$0.26/h |
 | [**Gateway Load Balancer with an OPNsense HA pair**](https://github.com/dmauser/azure-gateway-lb)† | A public app whose traffic is chained through two active-active OPNsense firewalls by a Gateway Load Balancer | GLB chaining, VXLAN tunnels, transparent NVA insertion, HA config sync, IDS/IPS | 300 | ~90 min | ~$0.19/h‡ |
 
 \* Approximate pay-as-you-go cost in West US 3, checked December 2026. Prices change: check the [Azure pricing calculator](https://azure.microsoft.com/pricing/calculator/).
-† Lives in its own repository. Its update to these conventions is in [dmauser/azure-gateway-lb#9](https://github.com/dmauser/azure-gateway-lb/pull/9) until that's merged.
+† Lives in its own repository. It was updated to these conventions in [dmauser/azure-gateway-lb#9](https://github.com/dmauser/azure-gateway-lb/pull/9).
 ‡ West US 2, the lab's default region.
 
 ### Roadmap
@@ -41,12 +42,13 @@ Done so far: **Gateway Load Balancer with an OPNsense HA pair** (December 2026),
 
 ```mermaid
 flowchart LR
+    Z["OPNsense 101<br/><i>routes, rules, NAT, NSGs</i>"] --> A
     A["WireGuard remote access<br/><i>NVA basics, UDRs, firewall rules</i>"] --> B["OPNsense pair behind an ILB<br/><i>NVA high availability</i>"]
     A --> C["Active/Active VPN Gateway + BGP<br/><i>hybrid connectivity, dynamic routing</i>"]
     B --> D["Gateway Load Balancer + OPNsense HA pair<br/><i>transparent NVA insertion, VXLAN</i>"]
 ```
 
-New to network virtual appliances? Start with **WireGuard**: it teaches how traffic reaches a firewall VM in Azure. Then pick the topic you need next. The **Gateway Load Balancer** lab builds on the internal load balancer one: the same idea of an HA firewall pair, inserted into an app's traffic without route tables.
+New to firewalls in Azure? Start with **OPNsense 101**: one firewall, one VM, and the routes, rules and NAT that every other lab builds on. Then **WireGuard** adds a VPN on top. Then pick the topic you need next. The **Gateway Load Balancer** lab builds on the internal load balancer one: the same idea of an HA firewall pair, inserted into an app's traffic without route tables.
 
 ## OPNsense in other labs
 
@@ -161,6 +163,7 @@ azure-opnsense-labs/
 ├── CONTRIBUTING.md         # required lab structure, script and security rules
 ├── docs/
 │   └── lab-template.md     # starting point for every lab README
+├── opnsense-101/           # entry-level lab: routes, rules and NAT
 ├── hs-vpn-aa/              # Active/Active VPN Gateway + BGP lab
 ├── wireguard/              # WireGuard remote-access lab
 └── branch/                 # OPNsense pair behind an internal load balancer
