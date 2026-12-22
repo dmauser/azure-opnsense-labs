@@ -39,13 +39,9 @@ When something doesn't work, the cause is almost always one of a handful of thin
 
 ## Architecture
 
-```mermaid
-flowchart LR
-    I((Internet)) <-->|"public IP<br/>WAN 192.168.100.68"| O["OPNsense<br/>opn101-opnnva"]
-    O <-->|"LAN 192.168.100.84"| T[trusted subnet]
-    T <--> W["opn101-vm1<br/>192.168.100.4<br/>workload subnet"]
-    W -. "UDR 0.0.0.0/0 → 192.168.100.84" .-> O
-```
+![OPNsense 101 architecture: the OPNsense VM with WAN and LAN NICs, the workload VM, the route table, NSGs and the outbound and inbound traffic paths](./media/diagram.png)
+
+*[Open in draw.io](https://app.diagrams.net/#Uhttps%3A%2F%2Fraw.githubusercontent.com%2Fdmauser%2Fazure-opnsense-labs%2Fmain%2Fopnsense-101%2Fdiagram.drawio) to explore or edit it in your browser · Source: [diagram.drawio](diagram.drawio) (also opens in the draw.io extension for VS Code)*
 
 | Component | Network | Details |
 |---|---|---|
@@ -69,7 +65,22 @@ Everything is in one resource group, `lab-opn101`.
 
 ## Prerequisites
 
-Complete the [shared prerequisites](../README.md#before-you-start), then:
+The lab runs in **Bash** or **PowerShell**: each script comes in both (`.sh` and `.ps1`), and every command below works in either shell unless a step shows separate Bash and PowerShell blocks.
+
+### What you need
+
+| Requirement | Details |
+|---|---|
+| **Azure subscription** | **Contributor** (or Owner) on the *subscription*, not just a resource group: the OPNsense template accepts the FreeBSD Marketplace image terms at subscription scope. |
+| **vCPU quota** | 2 vCPUs in your region: 1 in the DSv2 family (OPNsense) and 1 in the B family (test VM). The check below shows your limits. |
+| **A shell** | **Bash**: Linux, macOS, WSL or [Azure Cloud Shell](https://learn.microsoft.com/azure/cloud-shell/overview) (nothing to install).<br>**PowerShell**: Windows PowerShell 5.1 (built into Windows 10 and 11), or [PowerShell 7](https://learn.microsoft.com/powershell/scripting/install/installing-powershell) on Windows, Linux, macOS or Cloud Shell. |
+| **Azure CLI** | [Install the Azure CLI](https://learn.microsoft.com/cli/azure/install-azure-cli) (already in Cloud Shell). The scripts call `az` in both shells; they were tested with version 2.84. Run `az upgrade` if yours is older. |
+| **curl and git** | Both are included in Windows 10 and 11 (as `curl.exe`), macOS, most Linux distributions and Cloud Shell. Without git, download the repository as a ZIP from GitHub. |
+| **A browser** | For the OPNsense web UI. It's reachable only from the public IP you deploy from. |
+
+### Get the files
+
+Bash:
 
 ```bash
 git clone https://github.com/dmauser/azure-opnsense-labs.git
@@ -77,9 +88,58 @@ cd azure-opnsense-labs/opnsense-101
 chmod +x *.sh
 ```
 
+PowerShell:
+
+```powershell
+git clone https://github.com/dmauser/azure-opnsense-labs.git
+Set-Location azure-opnsense-labs/opnsense-101
+```
+
+> ℹ️ If Windows blocks the script ("running scripts is disabled on this system"), allow scripts for **this PowerShell window only**: `Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass`. If you downloaded the ZIP instead of cloning, also run `Get-ChildItem *.ps1 | Unblock-File`. See [about_Execution_Policies](https://learn.microsoft.com/powershell/module/microsoft.powershell.core/about/about_execution_policies).
+
+### Sign in and choose your subscription
+
+Both shells:
+
+```bash
+az login
+az account set --subscription "<subscription name or ID>"
+```
+
+### Check your environment
+
+Run these before Step 1. Each line should give the result in the comment.
+
+Bash:
+
+```bash
+az version -o table                               # azure-cli 2.84 or later
+az account show --query "{subscription:name, user:user.name}" -o table   # the subscription you chose
+curl -4 -s --max-time 10 ifconfig.io; echo        # your public IPv4: the web UI will allow only this address
+az provider show -n Microsoft.Network --query registrationState -o tsv   # Registered
+az provider show -n Microsoft.Compute --query registrationState -o tsv   # Registered
+az vm list-usage -l westus3 --query "[?name.value=='standardDSv2Family' || name.value=='standardBSFamily'].{family:localName, used:currentValue, limit:limit}" -o table   # limit - used >= 1 in each family
+```
+
+PowerShell:
+
+```powershell
+$PSVersionTable.PSVersion                         # 5.1 or 7.x
+az version -o table                               # azure-cli 2.84 or later
+az account show --query "{subscription:name, user:user.name}" -o table   # the subscription you chose
+curl.exe -4 -s --max-time 10 ifconfig.io          # your public IPv4 (in PowerShell 7 on Linux or macOS, use curl)
+az provider show -n Microsoft.Network --query registrationState -o tsv   # Registered
+az provider show -n Microsoft.Compute --query registrationState -o tsv   # Registered
+az vm list-usage -l westus3 --query "[?name.value=='standardDSv2Family' || name.value=='standardBSFamily'].{family:localName, used:currentValue, limit:limit}" -o table   # limit - used >= 1 in each family
+```
+
+Use your own region instead of `westus3` if you deploy elsewhere. If a provider shows `NotRegistered`, run `az provider register -n <namespace>` and check again a few minutes later.
+
 ### Two helpers for the checkpoints
 
-The VM has no public IP, and some checkpoints read OPNsense's own state. [Run Command](https://learn.microsoft.com/azure/virtual-machines/linux/run-command) runs a command on a VM through the Azure agent, with no network path needed. Paste these into your shell once:
+The VM has no public IP, and some checkpoints read OPNsense's own state. [Run Command](https://learn.microsoft.com/azure/virtual-machines/linux/run-command) runs a command on a VM through the Azure agent, with no network path needed. Define these once in the shell you use for the lab:
+
+Bash:
 
 ```bash
 rg=lab-opn101
@@ -87,7 +147,15 @@ vmrun()  { az vm run-command invoke -g "$rg" -n opn101-vm1    --command-id RunSh
 opnrun() { az vm run-command invoke -g "$rg" -n opn101-opnnva --command-id RunShellScript --scripts "$1" --query "value[0].message" -o tsv; }
 ```
 
-Each call takes 20–40 seconds. The output starts with `Enable succeeded:` and shows the command's `[stdout]` and `[stderr]`.
+PowerShell:
+
+```powershell
+$rg = 'lab-opn101'
+function vmrun  { param([string]$Cmd) az vm run-command invoke -g $rg -n opn101-vm1    --command-id RunShellScript --scripts $Cmd --query 'value[0].message' -o tsv }
+function opnrun { param([string]$Cmd) az vm run-command invoke -g $rg -n opn101-opnnva --command-id RunShellScript --scripts $Cmd --query 'value[0].message' -o tsv }
+```
+
+Each call takes 20–40 seconds. The output starts with `Enable succeeded:` and shows the command's `[stdout]` and `[stderr]`. The commands you pass run *on the VM* in Linux or FreeBSD, so they're the same whichever shell you use; that's why they're in single quotes.
 
 > 🔒 `opnrun` runs as **root** on the firewall. Anyone with Run Command rights on the VM has that access. In this lab, use it only to *read* state (`pfctl`, `netstat`); configure OPNsense in its web UI.
 
@@ -110,8 +178,16 @@ Deallocating the VMs stops their compute charges, but disks and the public IP ke
 
 ## Step 1 – Deploy the lab
 
+Bash:
+
 ```bash
 ./1deploy.sh
+```
+
+PowerShell:
+
+```powershell
+./1deploy.ps1
 ```
 
 **What happens:** the script asks for a region, username and password, then creates `lab-opn101` with:
@@ -124,7 +200,7 @@ Deallocating the VMs stops their compute charges, but disks and the public IP ke
 
 It takes 10–15 minutes.
 
-> 🔒 If you run the script in Cloud Shell, the HTTPS rule allows Cloud Shell's IP, not yours. Set `mypip` at the top of the script to the IP you browse from.
+> 🔒 If you run the script in Cloud Shell, the HTTPS rule allows Cloud Shell's IP, not yours. Set `mypip` (Bash) or `$mypip` (PowerShell) in the script to the IP you browse from.
 
 ✅ **Checkpoint:** you can sign in to OPNsense.
 
@@ -141,7 +217,7 @@ Right now `opn101-vm1` can't reach the internet at all. You'll fix that one laye
 ### 2a. See the starting point
 
 ```bash
-vmrun "curl -4 -s -m 8 ifconfig.me || echo FAILED"
+vmrun 'curl -4 -s -m 8 ifconfig.me || echo FAILED'
 ```
 
 You get `FAILED`. The workload subnet is a private subnet with no route out. (DNS still works: the VM uses Azure DNS at [168.63.129.16](https://learn.microsoft.com/azure/virtual-network/what-is-ip-address-168-63-129-16), which Azure answers directly.)
@@ -190,7 +266,7 @@ Save, then **Apply**.
 ✅ **Checkpoint:** the rule is loaded in the packet filter (`hn1` is the LAN NIC).
 
 ```bash
-opnrun "pfctl -sr | grep 192.168.100.0/28"
+opnrun 'pfctl -sr | grep 192.168.100.0/28'
 ```
 
 ```text
@@ -220,8 +296,8 @@ Save, then **Apply**.
 ✅ **Checkpoint:** the VM reaches the internet, and the internet sees OPNsense's public IP.
 
 ```bash
-opnrun "pfctl -s nat | grep 192.168.100.0/28"
-vmrun "curl -4 -s -m 8 ifconfig.me || echo FAILED"
+opnrun 'pfctl -s nat | grep 192.168.100.0/28'
+vmrun 'curl -4 -s -m 8 ifconfig.me || echo FAILED'
 ```
 
 ```text
@@ -238,7 +314,7 @@ It works, but OPNsense has no route for 192.168.100.0/28. Its only routes are it
 ✅ **Checkpoint:** OPNsense now routes the workload subnet through its LAN NIC.
 
 ```bash
-opnrun "netstat -rn -f inet | grep 192.168.100.0/28"
+opnrun 'netstat -rn -f inet | grep 192.168.100.0/28'
 ```
 
 ```text
@@ -262,7 +338,7 @@ opnrun "netstat -rn -f inet | grep 192.168.100.0/28"
 ✅ **Checkpoint:** OPNsense resolved `example.com` into the alias.
 
 ```bash
-opnrun "pfctl -t Blocked_sites -T show"
+opnrun 'pfctl -t Blocked_sites -T show'
 ```
 
 You see a few IPv4 and IPv6 addresses.
@@ -286,12 +362,12 @@ Save, then **Apply**. Open **Firewall › Log Files › Live View** in another t
 ✅ **Checkpoint:** `example.com` is blocked, other sites still work, and Live View shows the blocked packets.
 
 ```bash
-vmrun 'curl -4 -s -m 10 -o /dev/null http://example.com; echo "example.com exit=$?"; curl -4 -s -m 8 -o /dev/null -w "ifconfig.me http=%{http_code}\n" http://ifconfig.me'
+vmrun 'curl -4 -s -m 10 -o /dev/null http://example.com; echo example.com exit=$?; curl -4 -s -m 8 -o /dev/null -w ifconfig.me_http=%{http_code} http://ifconfig.me'
 ```
 
 ```text
 example.com exit=28
-ifconfig.me http=200
+ifconfig.me_http=200
 ```
 
 Exit code 28 means the connection timed out: **Block** silently drops the packets, so the client waits.
@@ -304,7 +380,7 @@ Edit the rule and change **Action** to **Reject**. **Apply**, then run the same 
 
 ```text
 example.com exit=7
-ifconfig.me http=200
+ifconfig.me_http=200
 ```
 
 Exit code 7 is "connection refused": **Reject** answers TCP with a reset (and other protocols with an ICMP unreachable), so the client gives up at once. Use reject inside your network, where fast failures help users and apps. Use block facing the internet, where you don't want to confirm anything is there.
@@ -316,7 +392,7 @@ Edit "Allow workload subnet to any": set **Protocol** to `TCP`, **Source** to `W
 ✅ **Checkpoint:** web traffic works, everything else is dropped by the default deny rule.
 
 ```bash
-vmrun 'ping -c2 -W2 1.1.1.1 | grep transmitted; curl -4 -s -m 8 -o /dev/null -w "https=%{http_code}\n" https://ifconfig.me'
+vmrun 'ping -c2 -W2 1.1.1.1 | grep transmitted; curl -4 -s -m 8 -o /dev/null -w https=%{http_code} https://ifconfig.me'
 ```
 
 ```text
@@ -331,7 +407,7 @@ Live View shows the ping blocked on LAN by the default deny rule. Leave this rul
 ### 4a. Install nginx on the VM
 
 ```bash
-vmrun "export DEBIAN_FRONTEND=noninteractive; apt-get update -q >/dev/null && apt-get install -y -q nginx >/dev/null; systemctl is-active nginx"
+vmrun 'export DEBIAN_FRONTEND=noninteractive; apt-get update -q >/dev/null && apt-get install -y -q nginx >/dev/null; systemctl is-active nginx'
 ```
 
 It takes a minute or two and prints `active`. This only works because of Step 2: the VM downloads the package through OPNsense.
@@ -356,18 +432,28 @@ It takes a minute or two and prints `active`. This only works because of Step 2:
 ✅ **Checkpoint:** OPNsense has the redirect.
 
 ```bash
-opnrun "pfctl -s nat | grep rdr"
+opnrun 'pfctl -s nat | grep rdr'
 ```
 
 ```text
+no rdr proto carp all
 rdr on hn0 inet proto tcp from any to (hn0) port = http-alt -> 192.168.100.4 port 80
 ```
 
-(`http-alt` is the name for port 8080.) Now try it from your machine:
+The first line is a built-in rule for CARP (high availability); yours is the second. (`http-alt` is the name for port 8080.) Now try it from your machine:
+
+Bash:
 
 ```bash
 opnpip=$(az network public-ip show -g lab-opn101 -n opn101-opnnva-PublicIP --query ipAddress -o tsv)
-curl -s -m 8 "http://$opnpip:8080" | grep -o '<title>.*</title>' || echo "timed out"
+curl -s -m 8 "http://${opnpip}:8080" | grep -o '<title>.*</title>' || echo "timed out"
+```
+
+PowerShell:
+
+```powershell
+$opnpip = az network public-ip show -g lab-opn101 -n opn101-opnnva-PublicIP --query ipAddress -o tsv
+try { [regex]::Match((Invoke-WebRequest -UseBasicParsing -TimeoutSec 8 "http://${opnpip}:8080").Content, '<title>.*</title>').Value } catch { 'timed out' }
 ```
 
 `timed out`. OPNsense is ready, but Azure hasn't let the traffic in.
@@ -376,26 +462,34 @@ curl -s -m 8 "http://$opnpip:8080" | grep -o '<title>.*</title>' || echo "timed 
 
 The connection crosses two NSGs: `opn101-nva-nsg` where it enters OPNsense's WAN NIC, and `opn101-workload-nsg` where OPNsense hands it to the VM. Destination NAT doesn't change the source, so the second NSG also sees *your* public IP, not OPNsense's.
 
+Save your public IP in a variable:
+
 ```bash
-mypip=$(curl -4 -s ifconfig.io)
-az network nsg rule create -g lab-opn101 --nsg-name opn101-nva-nsg -n allow-web-8080 \
-    --priority 301 --direction Inbound --access Allow --protocol Tcp \
-    --source-address-prefixes "$mypip" --destination-port-ranges 8080 -o none
-az network nsg rule create -g lab-opn101 --nsg-name opn101-workload-nsg -n allow-web-80 \
-    --priority 300 --direction Inbound --access Allow --protocol Tcp \
-    --source-address-prefixes "$mypip" --destination-port-ranges 80 -o none
+mypip=$(curl -4 -s ifconfig.io)                 # Bash
+```
+
+```powershell
+$mypip = (curl.exe -4 -s ifconfig.io).Trim()    # PowerShell (curl on Linux or macOS)
+```
+
+Then, in either shell:
+
+```bash
+az network nsg rule create -g lab-opn101 --nsg-name opn101-nva-nsg -n allow-web-8080 --priority 301 --direction Inbound --access Allow --protocol Tcp --source-address-prefixes "$mypip" --destination-port-ranges 8080 -o none
+az network nsg rule create -g lab-opn101 --nsg-name opn101-workload-nsg -n allow-web-80 --priority 300 --direction Inbound --access Allow --protocol Tcp --source-address-prefixes "$mypip" --destination-port-ranges 80 -o none
 ```
 
 ✅ **Checkpoint:** after about 30 seconds, the page loads, and nginx logs your public IP.
 
+Run the test from 4b again (Bash or PowerShell), then read nginx's log:
+
 ```bash
-curl -s -m 8 "http://$opnpip:8080" | grep -o '<title>.*</title>'
-vmrun "tail -1 /var/log/nginx/access.log"
+vmrun 'tail -1 /var/log/nginx/access.log'
 ```
 
 ```text
 <title>Welcome to nginx!</title>
-<your public IP> - - [...] "GET / HTTP/1.1" 200 615 "-" "curl/…"
+<your public IP> - - [...] "GET / HTTP/1.1" 200 … "-" "<your client: curl or WindowsPowerShell>"
 ```
 
 The reply leaves the VM through the UDR to OPNsense, which reverses the NAT and sends it back out of the WAN. That return path is why the UDR matters for inbound traffic too ([Challenge 1](#challenges)).
@@ -405,12 +499,12 @@ The reply leaves the VM through the UDR to OPNsense, which reverses the NAT and 
 | Test | Command | Expected |
 |---|---|---|
 | Routing in Azure | `az network nic show-effective-route-table -g lab-opn101 -n opn101-vm1VMNic -o table` | `User` `0.0.0.0/0` → `VirtualAppliance` 192.168.100.84 |
-| VM egress IP | `vmrun "curl -4 -s -m 8 ifconfig.me"` | The OPNsense public IP |
-| Web allowed | `vmrun "curl -4 -s -o /dev/null -w '%{http_code}' https://ifconfig.me"` | `200` |
-| Blocked site | `vmrun "curl -4 -s -m 10 http://example.com; echo \$?"` | `7` (reject) |
-| Other traffic denied | `vmrun "ping -c2 -W2 1.1.1.1"` | 100% packet loss |
-| Published site | `curl -s "http://$opnpip:8080"` from your machine | The nginx welcome page |
-| OPNsense state | `opnrun "pfctl -sr; pfctl -s nat"` | Your pass, block, NAT and rdr rules |
+| VM egress IP | `vmrun 'curl -4 -s -m 8 ifconfig.me'` | The OPNsense public IP |
+| Web allowed | `vmrun 'curl -4 -s -o /dev/null -w %{http_code} https://ifconfig.me'` | `200` |
+| Blocked site | `vmrun 'curl -4 -s -m 10 http://example.com; echo $?'` | `7` (reject) |
+| Other traffic denied | `vmrun 'ping -c2 -W2 1.1.1.1'` | 100% packet loss |
+| Published site | The 4b test from your machine | The nginx welcome page |
+| OPNsense state | `opnrun 'pfctl -sr; pfctl -s nat'` | Your pass, block, NAT and rdr rules |
 
 In the web UI, **Firewall › Log Files › Live View** shows each blocked and logged packet, and **System › Routes › Status** shows the static route.
 
@@ -419,19 +513,29 @@ In the web UI, **Firewall › Log Files › Live View** shows each blocked and l
 | Symptom | Likely cause | Confirm | Fix |
 |---|---|---|---|
 | Web UI unreachable | Your public IP changed, or the script used Cloud Shell's IP | `curl -4 ifconfig.io` vs. the source of `allow-https` in `opn101-nva-nsg` | Update the rule's source IP |
-| `curl` from the VM still fails after 2d | Route table not associated, rule or NAT not applied | Effective routes (2b); `opnrun "pfctl -sr; pfctl -s nat"` | Associate the route table; click **Apply** in OPNsense |
+| `curl` from the VM still fails after 2d | Route table not associated, rule or NAT not applied | Effective routes (2b); `opnrun 'pfctl -sr; pfctl -s nat'` | Associate the route table; click **Apply** in OPNsense |
 | Rule exists but traffic is still blocked | A rule above it matches first | Live View shows which rule blocked the packet | Move your rule up, or fix the one above |
-| `Blocked_sites` is empty | Alias not applied yet, or DNS lookup failed | `opnrun "pfctl -t Blocked_sites -T show"` | **Apply** on Firewall › Aliases; check **System › Settings › General** DNS |
+| `Blocked_sites` is empty | Alias not applied yet, or DNS lookup failed | `opnrun 'pfctl -t Blocked_sites -T show'` | **Apply** on Firewall › Aliases; check **System › Settings › General** DNS |
 | Port 8080 times out | Missing NSG rule on either NSG | `az network nsg rule list -g lab-opn101 --nsg-name opn101-workload-nsg -o table` | Add both rules from 4c |
-| Port 8080 times out, NSGs are fine | No firewall rule for the NAT | `opnrun "pfctl -sr \| grep 192.168.100.4"` is empty | Set **Firewall rule** to **Register rule** on the NAT rule |
-| `vmrun` returns nothing or times out | VM stopped, or Run Command still busy | `az vm get-instance-view -g lab-opn101 -n opn101-vm1 --query instanceView.statuses[1]` | Start the VM; wait for the previous command |
+| Port 8080 times out, NSGs are fine | No firewall rule for the NAT | `opnrun 'pfctl -sr \| grep 192.168.100.4'` is empty | Set **Firewall rule** to **Register rule** on the NAT rule |
+| `vmrun` returns nothing or times out | VM stopped, or Run Command still busy | `az vm get-instance-view -g lab-opn101 -n opn101-vm1 --query "instanceView.statuses[1].displayStatus" -o tsv` | Start the VM; wait for the previous command |
+| `vmrun` or `opnrun` isn't recognized | The helpers are defined per shell window | – | Paste the helper block for your shell again (Prerequisites) |
+| PowerShell: "running scripts is disabled" | Execution policy | `Get-ExecutionPolicy` | `Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass` |
 
 **Useful OPNsense commands** (read-only, through `opnrun` or the serial console): `pfctl -sr` (filter rules), `pfctl -s nat` (NAT rules), `pfctl -ss` (states), `netstat -rn -f inet` (routes).
 
 ## Clean up
 
+Bash:
+
 ```bash
 ./2cleanup.sh
+```
+
+PowerShell:
+
+```powershell
+./2cleanup.ps1
 ```
 
 It asks for confirmation, then deletes the `lab-opn101` resource group in the background.
@@ -454,7 +558,7 @@ After about 30 seconds, the VM loses the internet (Step 2a again), and the publi
 
 <details><summary>Hint</summary>
 
-It still works. `opnrun "netstat -rn -f inet"` shows no route for 192.168.100.0/28, so OPNsense uses its default route and sends the VM's return traffic out of the WAN NIC. Azure delivers it because the whole VNet is one routing domain. It works by accident, and anything you configure on the LAN interface for that traffic is bypassed. Turn the route back on.
+It still works. `opnrun 'netstat -rn -f inet'` shows no route for 192.168.100.0/28, so OPNsense uses its default route and sends the VM's return traffic out of the WAN NIC. Azure delivers it because the whole VNet is one routing domain. It works by accident, and anything you configure on the LAN interface for that traffic is bypassed. Turn the route back on.
 
 </details>
 
@@ -466,7 +570,7 @@ The VM loses the internet, although your pass rule still matches. Azure maps the
 
 </details>
 
-**4. Defense in depth.** The firewall rule that **Register rule** created allows port 8080 from *any* source; only the NSG limits it to you. Edit the Destination NAT rule and set **Source** to your public IP, then check the registered rule with `opnrun "pfctl -sr | grep 192.168.100.4"`. Why keep the limit in both places?
+**4. Defense in depth.** The firewall rule that **Register rule** created allows port 8080 from *any* source; only the NSG limits it to you. Edit the Destination NAT rule and set **Source** to your public IP, then check the registered rule with `opnrun 'pfctl -sr | grep 192.168.100.4'`. Why keep the limit in both places?
 
 <details><summary>Hint</summary>
 
@@ -500,6 +604,12 @@ The rule now shows your IP instead of `any`. If someone later widens the NSG rul
 - [Default outbound access](https://learn.microsoft.com/azure/virtual-network/ip-services/default-outbound-access)
 - [What is IP address 168.63.129.16?](https://learn.microsoft.com/azure/virtual-network/what-is-ip-address-168-63-129-16)
 - [Run scripts in a Linux VM with Run Command](https://learn.microsoft.com/azure/virtual-machines/linux/run-command)
+- [Install the Azure CLI](https://learn.microsoft.com/cli/azure/install-azure-cli) · [Azure CLI in PowerShell: quoting differences](https://learn.microsoft.com/cli/azure/use-azure-cli-successfully-powershell)
+
+**PowerShell**
+
+- [Installing PowerShell](https://learn.microsoft.com/powershell/scripting/install/installing-powershell)
+- [about_Execution_Policies](https://learn.microsoft.com/powershell/module/microsoft.powershell.core/about/about_execution_policies)
 - [Deploy highly available NVAs](https://learn.microsoft.com/azure/architecture/networking/guide/network-virtual-appliance-high-availability)
 
 **Standards**

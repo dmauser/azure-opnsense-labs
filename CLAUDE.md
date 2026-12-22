@@ -8,6 +8,8 @@ Hands-on Azure + OPNsense networking labs. The goal is **learn by doing**. Each 
 
 ## Rules for every lab
 
+**Mandate:** every lab is learn by doing and easy to follow: an environment check before Step 1, one idea per step with a checkpoint and its exact expected output, Bash and PowerShell, a draw.io diagram with an "Open in draw.io" link under it, break-it challenges, and an end-to-end test. [opnsense-101/](opnsense-101/) is the reference lab, and [CONTRIBUTING.md](CONTRIBUTING.md#the-mandate-learn-by-doing-easy-to-follow) has the full list. Use the project skills in `.claude/skills/`: `new-lab` to scaffold, `review-lab` to check a lab against the standard, `test-lab` to deploy and replay the checkpoints, `lab-diagram` for diagrams.
+
 When you create or update a lab, follow [CONTRIBUTING.md](CONTRIBUTING.md) and start from [docs/lab-template.md](docs/lab-template.md):
 
 - **README sections, in this order:** objectives, why it matters, architecture, key concepts, prerequisites, cost, steps (each ending with a ✅ checkpoint and its expected output), validation, troubleshooting, cleanup, challenges, references.
@@ -22,7 +24,7 @@ When you create or update a lab, follow [CONTRIBUTING.md](CONTRIBUTING.md) and s
 
 ## Checking changes
 
-Nothing runs offline beyond syntax and lint checks. CI (`.github/workflows/lint.yml`) runs the same checks on every push and PR: `bash -n`, ShellCheck at error severity, the secrets grep, and LF endings for `*.sh`.
+Nothing runs offline beyond syntax and lint checks. CI (`.github/workflows/lint.yml`) runs the same checks on every push and PR: `bash -n`, ShellCheck at error severity, a PowerShell parse of `*.ps1`, the secrets grep, and LF endings for `*.sh`.
 
 ```bash
 bash -n path/to/script.sh                    # syntax check one script
@@ -48,7 +50,7 @@ Shell scripts must keep LF line endings (`.gitattributes` enforces `*.sh eol=lf`
 - `dmauser/azure-hub-spoke-base-lab` (`azuredeployv6.json` plus its remote `parameters.json`) deploys the hub and spokes for `hs-vpn-aa`. It creates the deployment `Hub1-<location>` (which later scripts poll), the NSG `<location>-default-nsg` (which `2branch-deploy.sh` reuses), and an active/active gateway with APIPA BGP addresses 169.254.21.1 and .2. It defaults to `VpnGw1AZ` (Generation1). Non-AZ `VpnGw1`–`5` SKUs are rejected with `NonAzSkusNotAllowedForVPNGateway`. Its spoke-to-hub peerings always set `useRemoteGateways`, so it can't deploy without the gateway.
 - `dmauser/azure-vm-net-tools` (troubleshooting tools through a custom script extension) is no longer used: a test VM behind OPNsense can't download it at deploy time. Checkpoints use tools built into Ubuntu (`ping`, `tracepath`, `curl`).
 
-**Script conventions:** resource group, branch name and CIDRs are variables at the top of each script, and later scripts in a lab repeat them. Keep them in sync across the numbered scripts. Scripts use `set -euo pipefail`, check that `az` exists, prompt for location, username and password, poll with timeouts, and print the elapsed time. Wait for a VM (`az vm wait --created`) before adding an extension to it. Azure CLI calls that take resource IDs (`--ids`) break under Git Bash on Windows unless `MSYS_NO_PATHCONV=1` is set; learners use Linux, WSL or Cloud Shell.
+**Script conventions:** resource group, branch name and CIDRs are variables at the top of each script, and later scripts in a lab repeat them. Keep them in sync across the numbered scripts. Scripts use `set -euo pipefail`, check that `az` exists, prompt for location, username and password, poll with timeouts, and print the elapsed time. Wait for a VM (`az vm wait --created`) before adding an extension to it. Azure CLI calls that take resource IDs (`--ids`) break under Git Bash on Windows unless `MSYS_NO_PATHCONV=1` is set; Bash learners use Linux, macOS, WSL or Cloud Shell. Windows learners use the `.ps1` twins (so far only in opnsense-101), which must match the `.sh` scripts resource for resource. They must work in Windows PowerShell 5.1, which strips embedded double quotes and drops empty-string arguments passed to native commands, and aliases `curl` to `Invoke-WebRequest`.
 
 **hs-vpn-aa secret flow:**
 

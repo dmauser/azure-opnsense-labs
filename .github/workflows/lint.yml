@@ -27,6 +27,17 @@ jobs:
           shellcheck --version
           shellcheck --severity=error */*.sh */script/*.sh
 
+      - name: PowerShell syntax check
+        shell: pwsh
+        run: |
+          $failed = $false
+          foreach ($f in Get-ChildItem -Path */*.ps1) {
+            $errors = $null
+            [void][System.Management.Automation.Language.Parser]::ParseFile($f.FullName, [ref]$null, [ref]$errors)
+            foreach ($e in $errors) { "::error file=$($f.Name),line=$($e.Extent.StartLineNumber)::$($e.Message)"; $failed = $true }
+          }
+          if ($failed) { exit 1 }
+
       - name: Secrets check
         run: |
           # Leaked shared keys, private keys or password hashes (the pattern itself lives in CLAUDE.md)
