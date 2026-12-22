@@ -178,7 +178,7 @@ Sign in to each OPNsense (`https://<public IP>`, user `root`) and open **Firewal
 | Backends unhealthy | OPNsense doesn't answer TCP 443 on the LAN from `168.63.129.16` | Health probe metric at 0; Live View shows blocked probes | Allow TCP 443 from `168.63.129.16` on the LAN interface |
 | Only one firewall used | The other one is unhealthy, or your test reuses connections | Health probe status per backend | Fix the probe; use new connections for each test |
 | No internet from `branch-vm1` (`curl` times out) | Step 2 not done on one or both firewalls | Live View shows the traffic from `192.168.100.4` blocked, or leaving WAN without NAT | Repeat [Step 2](#step-2--let-the-test-subnet-through-both-firewalls) on both firewalls |
-| Lab deployment fails with `DeploymentActive` on `freebsd-terms-read-…` | Two opnazure deployments in one resource group accepted the image terms at the same time | Activity log of the subscription | Rerun the OPNsense section: it deploys NVA2 only after NVA1 accepted the terms |
+| Lab deployment fails with `DeploymentActive` on `freebsd-terms-read-…` | An older opnazure template: two deployments in one resource group accepted the image terms at the same time | Activity log of the subscription | Rerun the OPNsense section: it deploys NVA2 only after NVA1 accepted the terms. Current opnazure names these deployments per VM |
 | `branch-vm1` creation fails with a public IP quota error | The subscription limit for public IPs (often 10) is reached | `az network public-ip list --query "length(@)"` | Delete unused public IPs or request a quota increase |
 | Web UI unreachable | Your public IP changed | `curl -4 ifconfig.io` vs. the `default-allow-https` rule | Update the rule's source IP |
 

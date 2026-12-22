@@ -49,10 +49,10 @@ az network vnet subnet create -g "$rg" --vnet-name "$virtualNetworkName" --name 
   --address-prefixes "$TrustedSubnetCIDR" --output none
 
 # Deploy the two OPNsense NVAs.
-# opnazure accepts the FreeBSD image terms in a subscription-level deployment whose
-# name is unique per resource group, so two deployments started together in one
-# resource group collide (DeploymentActive). NVA1 accepts the terms; NVA2 starts
-# once that's done and skips it.
+# opnazure accepts the FreeBSD image terms in a subscription-level deployment.
+# Older templates named it per resource group, so two deployments started together
+# collided (DeploymentActive); current ones name it per VM. NVA1 accepts the terms
+# and NVA2 skips that step, which works with both.
 deploy_nva() { # $1 = VM name, $2 = AcceptFreeBSDTerms
   echo "Deploying OPNsense $1 on $branchname..."
   az deployment group create --name "$1" --resource-group "$rg" \
