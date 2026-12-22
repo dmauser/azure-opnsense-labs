@@ -376,15 +376,15 @@ Add three rules, then **Apply** on each tab.
 
 **Why three rules:** OPNsense checks rules on the interface where a connection *arrives*. Client connections arrive on WAN (the encrypted UDP packets) and then on WireGuard (the decrypted traffic). Replies from `az-wg-vm1` match the state those connections created, so they need no rule. But anything `az-wg-vm1` *starts* arrives on LAN, and the default LAN rule only covers `LAN net`, the trusted subnet (192.168.100.80/28), not `vm-subnet`.
 
-✅ **Checkpoint:** the three rules are loaded in the packet filter (`hn0` is WAN, `hn1` LAN).
+✅ **Checkpoint:** the three rules are loaded in the packet filter (`hn0` is WAN, `hn1` LAN). `WireGuard net` shows as `(wg0:network)`: pf reads the subnet from the interface, so the rule follows the tunnel address if you change it.
 
 ```bash
-opnrun 'pfctl -sr | grep pass | grep -e 51820 -e 10.10.10.0/24'
+opnrun 'pfctl -sr | grep pass | grep -e 51820 -e "on wg0" -e 10.10.10.0/24'
 ```
 
 ```text
 pass in quick on hn0 reply-to (hn0 192.168.100.65) inet proto udp from any to (hn0) port = 51820 keep state label "…"
-pass in quick on wg0 inet from 10.10.10.0/24 to any flags S/SA keep state label "…"
+pass in quick on wg0 inet from (wg0:network) to any flags S/SA keep state label "…"
 pass in quick on hn1 inet from 192.168.100.0/28 to 10.10.10.0/24 flags S/SA keep state label "…"
 ```
 
