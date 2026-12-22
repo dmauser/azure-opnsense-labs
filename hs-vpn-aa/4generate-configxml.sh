@@ -39,9 +39,9 @@ escape_value() {
 # including the root account, so use the same password you gave the deployment scripts.
 if [ -z "${password:-}" ]; then
     while true; do
-        read -s -p "Enter the OPNsense root password for the imported config: " password
+        read -r -s -p "Enter the OPNsense root password for the imported config: " password
         echo
-        read -s -p "Confirm the password: " password_confirm
+        read -r -s -p "Confirm the password: " password_confirm
         echo
         if [ "$password" != "$password_confirm" ]; then
             echo "Passwords do not match. Please try again."

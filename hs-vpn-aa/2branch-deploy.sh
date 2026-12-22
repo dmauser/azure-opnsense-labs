@@ -27,27 +27,29 @@ fi
 
 # Capture local public IP for NSG rules
 mypip=$(curl -4 -s --max-time 10 ifconfig.io) || true
-if [[ -z "$mypip" ]]; then
+if ! [[ "$mypip" =~ ^[0-9]{1,3}(\.[0-9]{1,3}){3}$ ]]; then
     echo "Error: Could not determine your public IP. Set mypip in this script to the address you browse from." >&2
     exit 1
 fi
 
 # Prompt for credentials if not already set (allows sourcing from 1hub-deploy.sh)
 if [ -z "${username:-}" ]; then
-    read -p "Enter your username (default: azureuser): " username
+    read -r -p "Enter your username (default: azureuser): " username
     username=${username:-azureuser}
 fi
 
 if [ -z "${password:-}" ]; then
     while true; do
-        read -s -p "Enter your password: " password
+        read -r -s -p "Enter your password (VM admin and OPNsense root): " password
         echo
-        read -s -p "Confirm your password: " password_confirm
+        read -r -s -p "Confirm your password: " password_confirm
         echo
-        if [ "$password" = "$password_confirm" ]; then
-            break
-        else
+        if [ "$password" != "$password_confirm" ]; then
             echo "Passwords do not match. Please try again."
+        elif [ "${#password}" -lt 12 ]; then
+            echo "Use at least 12 characters (Azure VM password rules)."
+        else
+            break
         fi
     done
 fi
@@ -75,6 +77,16 @@ done
 # Derive location from the existing resource group
 location=$(az group show -n "$rg" --query location -o tsv)
 
+# vm-subnet uses the hub template's default NSG: wait until the hub deployment has created it
+echo "Waiting for NSG '$location-default-nsg' from the hub deployment..."
+until az network nsg show -g "$rg" -n "$location-default-nsg" --query name -o tsv &>/dev/null; do
+    if (( $(date +%s) > deadline )); then
+        echo "Error: NSG '$location-default-nsg' did not appear within $max_wait_minutes minutes." >&2
+        exit 1
+    fi
+    sleep 15
+done
+
 # Print deployment summary
 echo ""
 echo "=== Deployment Summary ==="
@@ -101,7 +113,7 @@ az network vnet subnet update -g "$rg" -n "vm-subnet" --vnet-name "$branchname-v
 az vm create -n "$branchname-vm1" -g "$rg" --image "Ubuntu2204" \
     --size "$branchVmSize" -l "$location" --subnet "vm-subnet" --vnet-name "$branchname-vnet" \
     --admin-username "$username" --admin-password "$password" --nsg "" --no-wait --only-show-errors \
-    --public-ip-address ""
+    --public-ip-address "" -o none
 
 # Create untrusted and trusted subnets
 az network vnet subnet create -g "$rg" --vnet-name "$virtualNetworkName" --name "$existingUntrustedSubnetName" \
@@ -122,7 +134,7 @@ az deployment group create --name "$branchname-nva-$RANDOM" --resource-group "$r
 
 # Wait for Trusted NIC to be created
 echo "Waiting for OPNsense trusted NIC to be created..."
-az network nic wait --name "$branchname-opnnva-Trusted-NIC" --resource-group "$rg" --created
+az network nic wait --name "$branchname-opnnva-Trusted-NIC" --resource-group "$rg" --created --timeout 1800
 
 # Create NSG for NVA subnets
 echo "Creating NSG and rules..."
@@ -133,7 +145,7 @@ az network nsg rule create -g "$rg" --nsg-name "$nva_nsg" -n "allow-https" \
     --source-address-prefixes "$mypip" --source-port-ranges '*' \
     --destination-address-prefixes '*' --destination-port-ranges 443 \
     --access Allow --protocol Tcp \
-    --description "Allow inbound HTTPS" -o none
+    --description "Allow inbound HTTPS from the deployer IP only" -o none
 
 az network nsg rule create -g "$rg" --nsg-name "$nva_nsg" -n "allow-rfc1918-in" \
     --direction Inbound --priority 310 \
@@ -206,6 +218,9 @@ if [[ -n "$vm_ids" ]]; then
     az vm boot-diagnostics enable --ids $vm_ids -o none &>/dev/null &
 fi
 
+opnpip=$(az network public-ip show -g "$rg" -n "$virtualMachineName-PublicIP" --query ipAddress -o tsv)
+echo ""
+echo "OPNsense web UI: https://$opnpip (user root, the password you entered)"
 echo "Deployment has finished."
 
 # Print total elapsed time

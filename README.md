@@ -131,7 +131,7 @@ You need these for every lab:
 | Requirement | Details |
 |---|---|
 | **Azure subscription** | Contributor on the subscription. The OPNsense template accepts the FreeBSD Marketplace image terms at subscription scope. |
-| **A shell** | Bash: [Azure Cloud Shell](https://learn.microsoft.com/azure/cloud-shell/overview) (nothing to install), Linux, macOS or WSL. PowerShell (Windows PowerShell 5.1 or PowerShell 7) works for labs that ship `.ps1` scripts, starting with [OPNsense 101](opnsense-101/). |
+| **A shell** | Bash: [Azure Cloud Shell](https://learn.microsoft.com/azure/cloud-shell/overview) (nothing to install), Linux, macOS or WSL. PowerShell: Windows PowerShell 5.1 or PowerShell 7. Every lab ships each numbered script in both shells (`.sh` and `.ps1`). |
 | **Azure CLI** | [Install](https://learn.microsoft.com/cli/azure/install-azure-cli), then `az login` and `az account set --subscription "<name-or-id>"` |
 | **Your public IP** | Scripts allow the OPNsense web UI only from the IP that runs them. In Cloud Shell, set `mypip` in the script to the IP you browse from. |
 | **Basic knowledge** | IP addressing and subnets, what a VNet is. Each lab explains the rest. |
