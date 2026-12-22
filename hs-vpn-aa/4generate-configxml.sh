@@ -110,6 +110,15 @@ if [[ -z "$opnpip" ]]; then
     exit 1
 fi
 
+# OPNsense WAN private IP: the local address of the two VTIs
+wanip=$(az network nic show -g "$rg" --name "$branchname-opnnva-Untrusted-NIC" \
+    --query "ipConfigurations[0].privateIPAddress" -o tsv)
+
+if [[ -z "$wanip" ]]; then
+    echo "Error: Could not retrieve the WAN IP of '$branchname-opnnva-Untrusted-NIC'." >&2
+    exit 1
+fi
+
 # Read the IPsec shared key from the Azure connection created by 3configureazpn.sh,
 # so both ends always match and the key never lives in the repo
 echo "Retrieving IPsec shared key from connection 'azure-to-$branchname-conn'..."
@@ -126,6 +135,7 @@ echo "=== Substitution Values ==="
 echo "  VPN GW Primary IP   (a.a.a.a) : $vngpip1"
 echo "  VPN GW Secondary IP (b.b.b.b) : $vngpip2"
 echo "  OPNsense Public IP  (c.c.c.c) : $opnpip"
+echo "  OPNsense WAN IP     (d.d.d.d) : $wanip"
 echo "==========================="
 echo ""
 
@@ -136,11 +146,12 @@ sed \
     -e "s/a\.a\.a\.a/${vngpip1}/g" \
     -e "s/b\.b\.b\.b/${vngpip2}/g" \
     -e "s/c\.c\.c\.c/${opnpip}/g" \
+    -e "s/d\.d\.d\.d/${wanip}/g" \
     -e "s/__VPN_PSK__/$(escape_value "$psk")/g" \
     -e "s/__ROOT_PASSWORD_HASH__/$(escape_value "$root_hash")/g" \
     "$template" > "$output"
 
-if grep -q "__VPN_PSK__\|__ROOT_PASSWORD_HASH__" "$output"; then
+if grep -qE '__VPN_PSK__|__ROOT_PASSWORD_HASH__|a\.a\.a\.a|b\.b\.b\.b|c\.c\.c\.c|d\.d\.d\.d' "$output"; then
     echo "Error: Placeholders left in $output." >&2
     exit 1
 fi

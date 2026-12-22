@@ -29,6 +29,14 @@ function Invoke-AzCli {
     $out
 }
 
+# Probe az without failing: Windows PowerShell 5.1 turns native stderr into a
+# terminating error under $ErrorActionPreference = 'Stop', even with 2>$null.
+function Invoke-AzQuiet {
+    $prev = $ErrorActionPreference
+    $ErrorActionPreference = 'Continue'
+    try { & az @args 2>$null } finally { $ErrorActionPreference = $prev }
+}
+
 if (-not (Get-Command az -ErrorAction SilentlyContinue)) {
     throw 'Azure CLI (az) is not installed or not in PATH.'
 }
@@ -117,7 +125,7 @@ Write-Host "Script started at $startTime"
 Write-Host "Waiting for hub deployment 'Hub1-$location' to complete..."
 $deadline = (Get-Date).AddMinutes($maxWaitMinutes)
 while ($true) {
-    $status = az deployment group show --name "Hub1-$location" --resource-group $rg --query properties.provisioningState -o tsv 2>$null
+    $status = Invoke-AzQuiet deployment group show --name "Hub1-$location" --resource-group $rg --query properties.provisioningState -o tsv
     if ($LASTEXITCODE -ne 0 -or -not $status) { $status = 'NotFound' }
     Write-Host "  Deployment status: $status"
     if ($status -eq 'Succeeded') { Write-Host 'Hub deployment succeeded.'; break }
@@ -137,6 +145,10 @@ Write-Host 'Retrieving OPNsense public IP...'
 $opnpip = Invoke-AzCli network public-ip show -g $rg --name "$branchname-opnnva-PublicIP" --query ipAddress -o tsv
 if (-not $opnpip) { throw "Could not retrieve OPNsense public IP '$branchname-opnnva-PublicIP'." }
 
+# OPNsense WAN private IP: the local address of the two VTIs
+$wanip = Invoke-AzCli network nic show -g $rg --name "$branchname-opnnva-Untrusted-NIC" --query 'ipConfigurations[0].privateIPAddress' -o tsv
+if (-not $wanip) { throw "Could not retrieve the WAN IP of '$branchname-opnnva-Untrusted-NIC'." }
+
 # Read the IPsec shared key from the Azure connection created by 3configureazpn,
 # so both ends always match and the key never lives in the repo
 Write-Host "Retrieving IPsec shared key from connection 'azure-to-$branchname-conn'..."
@@ -148,6 +160,7 @@ Write-Host '=== Substitution Values ==='
 Write-Host "  VPN GW Primary IP   (a.a.a.a) : $vngpip1"
 Write-Host "  VPN GW Secondary IP (b.b.b.b) : $vngpip2"
 Write-Host "  OPNsense Public IP  (c.c.c.c) : $opnpip"
+Write-Host "  OPNsense WAN IP     (d.d.d.d) : $wanip"
 Write-Host '==========================='
 Write-Host ''
 
@@ -155,9 +168,9 @@ function ConvertTo-XmlText([string]$Value) { $Value.Replace('&', '&amp;').Replac
 
 Write-Host "Generating: $output"
 $xml = [IO.File]::ReadAllText($template)
-$xml = $xml.Replace('a.a.a.a', $vngpip1).Replace('b.b.b.b', $vngpip2).Replace('c.c.c.c', $opnpip)
+$xml = $xml.Replace('a.a.a.a', $vngpip1).Replace('b.b.b.b', $vngpip2).Replace('c.c.c.c', $opnpip).Replace('d.d.d.d', $wanip)
 $xml = $xml.Replace('__VPN_PSK__', (ConvertTo-XmlText $psk)).Replace('__ROOT_PASSWORD_HASH__', (ConvertTo-XmlText $rootHash))
-if ($xml.Contains('__VPN_PSK__') -or $xml.Contains('__ROOT_PASSWORD_HASH__')) { throw "Placeholders left in $output." }
+if ($xml -match '__VPN_PSK__|__ROOT_PASSWORD_HASH__|a\.a\.a\.a|b\.b\.b\.b|c\.c\.c\.c|d\.d\.d\.d') { throw "Placeholders left in $output." }
 [IO.File]::WriteAllText($output, $xml, (New-Object Text.UTF8Encoding($false)))
 
 Write-Host 'Done. Import the generated file into OPNsense:'

@@ -55,7 +55,7 @@ Static routes don't scale either: every new subnet on either side means editing 
 |---|---|---|
 | ASN | 65515 | 65100 |
 | BGP peer addresses | 169.254.21.1 (instance 0), 169.254.21.2 (instance 1) | 169.254.0.1 (loopback) |
-| Tunnel interfaces | – | `ipsec1` 169.254.0.2 → 169.254.21.1, `ipsec2` 169.254.0.3 → 169.254.21.2 |
+| Tunnel interfaces | – | `ipsec1` 169.254.21.0 → 169.254.21.1, `ipsec2` 169.254.21.3 → 169.254.21.2 (each a /31) |
 | Advertises | 10.0.0.0/24, 10.0.1.0/24, 10.0.2.0/24 | 192.168.100.0/24 |
 
 ## Key concepts
@@ -204,7 +204,7 @@ PowerShell:
 ./1hub-deploy.ps1
 ```
 
-**What happens:** the script asks for a region, username and password (12 characters or more), then deploys the hub, two peered spokes, a Linux VM in each, Azure Bastion, and the active/active VPN gateway with BGP (ASN 65515, APIPA addresses 169.254.21.1 and .2). The gateway takes 30–45 minutes; the script waits for it and prints the elapsed time.
+**What happens:** the script asks for a region, username and password (12 characters or more), then deploys the hub, two peered spokes, a Linux VM in each, Azure Bastion, and the active/active VPN gateway with BGP (ASN 65515, APIPA addresses 169.254.21.1 and .2). The script takes about 30 minutes, most of it for the gateway; it waits and prints the elapsed time.
 
 > 💡 **Save time:** Step 2 doesn't depend on the gateway. Open a second shell and start Step 2 right away: it waits for the resource group and the hub's NSG, then deploys in parallel.
 
@@ -286,13 +286,13 @@ az network public-ip show -g lab-vng-opn -n branch1-opnnva-PublicIP --query ipAd
 ✅ **Checkpoint 2:** the branch VM's default route points to the OPNsense LAN NIC.
 
 ```bash
-az network nic show-effective-route-table -g lab-vng-opn -n branch1-vm1VMNic --query "value[?addressPrefix[0]=='0.0.0.0/0'].{source:source, state:state, type:nextHopType, nextHop:nextHopIpAddress[0]}" -o table
+az network nic show-effective-route-table -g lab-vng-opn -n branch1-vm1VMNic --query "value[?addressPrefix[0]=='0.0.0.0/0'].{source:source, state:state, hopType:nextHopType, nextHop:nextHopIpAddress[0]}" -o table
 ```
 
 Expected output: the user route wins, and Azure's own internet route is `Invalid`.
 
 ```text
-Source    State    Type              NextHop
+Source    State    HopType           NextHop
 --------  -------  ----------------  --------------
 Default   Invalid  Internet
 User      Active   VirtualAppliance  192.168.100.84
@@ -332,18 +332,18 @@ Expected output:
 Asn    Peer
 -----  -----------
 65100  169.254.0.1
-Provisioning    Status        Bgp
---------------  ------------  -----
-Succeeded       NotConnected  True
+Provisioning    Status    Bgp
+--------------  --------  -----
+Succeeded       Unknown   True
 ```
 
-The status can also be `Unknown`: OPNsense isn't configured yet.
+The status can also be `NotConnected`: either way, OPNsense isn't configured yet.
 
 ## Step 4 – Configure OPNsense
 
-### 4a. Install the FRR plugin
+### 4a. Check the FRR plugin
 
-BGP on OPNsense comes from the FRR plugin. In the web UI, go to **System › Firmware › Plugins**, install **os-frr**, and wait for it to finish. The configuration you import in 4c includes the BGP settings, but they only take effect with the plugin installed.
+BGP on OPNsense comes from the FRR plugin, `os-frr`. The opnazure template installs it while it sets up the firewall, so it should already be there. The configuration you import in 4c includes the BGP settings, but they only take effect with the plugin installed.
 
 ✅ **Checkpoint:** the plugin is installed.
 
@@ -351,17 +351,17 @@ BGP on OPNsense comes from the FRR plugin. In the web UI, go to **System › Fir
 opnrun 'pkg info -E os-frr'
 ```
 
-Expected output: one line with the plugin and its version, for example:
+Expected output: one line with the plugin and its version (yours may be newer):
 
 ```text
 Enable succeeded:
 [stdout]
-os-frr-1.45
+os-frr-2.1_1
 
 [stderr]
 ```
 
-If `[stderr]` says `No package(s) matching os-frr`, the install hasn't finished.
+If `[stderr]` says `No package(s) matching os-frr`, install it in the web UI: **System › Firmware › Plugins**, then **os-frr**, and wait for it to finish.
 
 ### 4b. Generate the configuration
 
@@ -405,16 +405,16 @@ In the web UI, go to **System › Configuration › Backups**, choose `config-OP
 
 | Area | Settings |
 |---|---|
-| Interfaces | WAN (`hn0`), LAN (`hn1`), loopback `lo1` 169.254.0.1, VTIs `ipsec1` (169.254.0.2 → 169.254.21.1) and `ipsec2` (169.254.0.3 → 169.254.21.2) |
-| IPsec | Two IKEv2 phase 1 entries (one per gateway instance), AES-256, SHA-256, DH group 2, route-based phase 2 |
-| BGP (FRR) | ASN 65100, neighbors 169.254.21.1 and .2 (remote AS 65515) with the loopback as update source, advertises 192.168.100.0/24 |
+| Interfaces | WAN (`hn0`), LAN (`hn1`), loopback `lo1` 169.254.0.1, VTIs `ipsec1` (169.254.21.0 → 169.254.21.1) and `ipsec2` (169.254.21.3 → 169.254.21.2). OPNsense gives each VTI the smallest subnet that holds both ends, so these pairs make two separate /31s |
+| IPsec | Two connections in **VPN › IPsec › Connections**, one per gateway instance: IKEv2, AES-256, SHA-256, DH group 2 (`modp1024`), pre-shared key, and a route-based child (`reqid` 1 and 2) bound to its VTI under **VPN › IPsec › Virtual Tunnel Interfaces** |
+| BGP (FRR) | ASN 65100, neighbors 169.254.21.1 and .2 (remote AS 65515) with the loopback as update source, advertises 192.168.100.0/24, keepalive 10 s and hold time 30 s so a dead tunnel is noticed in about 30 seconds (BGP's default is 180) |
 | Static routes | 10.0.0.0/8, 172.16.0.0/12 and 192.168.0.0/16 through the LAN gateway, so return traffic to the branch subnets leaves on the LAN |
-| Firewall | HTTPS to the WAN address, allow-all on LAN, IPsec (`enc0`) and the loopback |
+| Firewall | Rules in **Firewall › Rules**: HTTPS to the WAN address, allow-all on LAN (any source, because the branch VM sits in `vm-subnet`, outside LAN net), IPsec and the loopback. Outbound NAT in hybrid mode |
 
 ✅ **Checkpoint 1:** both tunnels are up on OPNsense.
 
 ```bash
-opnrun 'swanctl --list-sas | grep -c ESTABLISHED; ifconfig ipsec1 | grep inet; ifconfig ipsec2 | grep inet'
+opnrun "swanctl --list-sas | grep -c ESTABLISHED; ifconfig ipsec1 | grep 'inet 169'; ifconfig ipsec2 | grep 'inet 169'"
 ```
 
 Expected output:
@@ -423,13 +423,16 @@ Expected output:
 Enable succeeded:
 [stdout]
 2
-	inet 169.254.0.2 --> 169.254.21.1 netmask 0xffffffff
-	inet 169.254.0.3 --> 169.254.21.2 netmask 0xffffffff
+	inet 169.254.21.0 --> 169.254.21.1 netmask 0xfffffffe
+	inet 169.254.21.3 --> 169.254.21.2 netmask 0xfffffffe
 
 [stderr]
+no files found matching '/usr/local/etc/strongswan.opnsense.d/*.conf'
 ```
 
-In the web UI, **VPN › IPsec › Status Overview** shows the same two connected phase 1 entries, each with an installed phase 2.
+The `[stderr]` line is harmless: it means no extra strongSwan settings are configured.
+
+In the web UI, **VPN › IPsec › Status Overview** shows the same two connections as established, each with an installed child.
 
 ✅ **Checkpoint 2:** Azure sees the connection.
 
@@ -462,7 +465,15 @@ On OPNsense:
 opnrun "/usr/local/bin/vtysh -c 'show ip bgp summary'"
 ```
 
-Expect neighbors `169.254.21.1` and `169.254.21.2`, remote AS 65515, each with a number (the prefixes received, 3 or more) in the `State/PfxRcd` column instead of a state such as `Active` or `Connect`. The web UI shows the same under **Routing › Diagnostics › BGP**.
+Expected output (the counters and times differ):
+
+```text
+Neighbor        V         AS   MsgRcvd   MsgSent   TblVer  InQ OutQ  Up/Down State/PfxRcd   PfxSnt Desc
+169.254.21.1    4      65515         8         9        4    0    0 00:04:43            3        4 N/A
+169.254.21.2    4      65515         8         9        4    0    0 00:04:43            3        4 N/A
+```
+
+A number in `State/PfxRcd` (the prefixes received) means the session is up; a word such as `Active` or `Connect` means it isn't. FRR also prints `SO_RCVBUF set to 2097152` warnings under `[stderr]`: they're harmless. The web UI shows the same under **Routing › Diagnostics › BGP**.
 
 ### 2. Routes learned on each side
 
@@ -485,7 +496,31 @@ On OPNsense:
 opnrun "/usr/local/bin/vtysh -c 'show ip route bgp'"
 ```
 
-Expect `10.0.0.0/24`, `10.0.1.0/24` and `10.0.2.0/24`, each with two next hops (169.254.21.1 and 169.254.21.2): one path per tunnel, used together (ECMP).
+Expected output (after the route-code legend):
+
+```text
+B>* 10.0.0.0/24 [20/0] via 169.254.21.1, ipsec1, weight 1, 00:05:36
+  *                    via 169.254.21.2, ipsec2, weight 1, 00:05:36
+B>* 10.0.1.0/24 [20/0] via 169.254.21.1, ipsec1, weight 1, 00:05:36
+  *                    via 169.254.21.2, ipsec2, weight 1, 00:05:36
+B>* 10.0.2.0/24 [20/0] via 169.254.21.1, ipsec1, weight 1, 00:05:36
+  *                    via 169.254.21.2, ipsec2, weight 1, 00:05:36
+```
+
+FRR has two paths per prefix, one per tunnel. The firewall's kernel keeps only one of them, because OPNsense runs with `net.route.multipath=0`:
+
+```bash
+opnrun 'sysctl net.route.multipath; netstat -rn -f inet | grep ^10.0.'
+```
+
+```text
+net.route.multipath: 0
+10.0.0.0/24        169.254.21.1       UG1          ipsec1
+10.0.1.0/24        169.254.21.1       UG1          ipsec1
+10.0.2.0/24        169.254.21.1       UG1          ipsec1
+```
+
+So traffic from the branch to Azure uses one tunnel at a time, while traffic from Azure to the branch uses both: each gateway instance sends over its own tunnel. Either tunnel can carry everything if the other fails (challenge 1).
 
 ### 3. Effective routes on a spoke VM
 
@@ -493,20 +528,20 @@ Bash:
 
 ```bash
 spk1nic=$(az network nic list -g lab-vng-opn --query "[?contains(name,'spk1')].name | [0]" -o tsv)
-az network nic show-effective-route-table -g lab-vng-opn -n "$spk1nic" --query "value[?addressPrefix[0]=='192.168.100.0/24'].{source:source, type:nextHopType, nextHops:join(', ', nextHopIpAddress)}" -o table
+az network nic show-effective-route-table -g lab-vng-opn -n "$spk1nic" --query "value[?addressPrefix[0]=='192.168.100.0/24'].{source:source, hopType:nextHopType, nextHops:join(', ', nextHopIpAddress)}" -o table
 ```
 
 PowerShell:
 
 ```powershell
 $spk1nic = az network nic list -g lab-vng-opn --query "[?contains(name,'spk1')].name | [0]" -o tsv
-az network nic show-effective-route-table -g lab-vng-opn -n $spk1nic --query "value[?addressPrefix[0]=='192.168.100.0/24'].{source:source, type:nextHopType, nextHops:join(', ', nextHopIpAddress)}" -o table
+az network nic show-effective-route-table -g lab-vng-opn -n $spk1nic --query "value[?addressPrefix[0]=='192.168.100.0/24'].{source:source, hopType:nextHopType, nextHops:join(', ', nextHopIpAddress)}" -o table
 ```
 
 Expected output: the route comes from the gateway (gateway transit through the peering), with both instances as next hops.
 
 ```text
-Source                 Type                   NextHops
+Source                 HopType                NextHops
 ---------------------  ---------------------  ----------------------
 VirtualNetworkGateway  VirtualNetworkGateway  10.0.0.36, 10.0.0.37
 ```
@@ -570,8 +605,9 @@ chk 'spoke1 to branch'      @(spokerun 'ping -c 3 -W 2 192.168.100.4 >/dev/null 
 | Step 2 waits for `<region>-default-nsg` and times out | Step 1 failed before the hub template created its NSG | `az deployment group list -g lab-vng-opn -o table` | Fix and rerun Step 1, then Step 2 |
 | Step 4b stops before writing the file | Step 3 hasn't run (no connection, so no shared key), or the hub deployment hasn't finished | `az network vpn-connection show -g lab-vng-opn -n azure-to-branch1-conn` | Run Step 3 first |
 | Tunnels stay down | Shared key mismatch: Step 3 was rerun after the config was generated | **VPN › IPsec › Log File** shows authentication failures | Rerun Step 4b and import again |
-| Tunnels stay down | Wrong peer IPs, or UDP 500/4500 blocked | Compare **VPN › IPsec › Tunnel Settings** with `az network vnet-gateway show -g lab-vng-opn -n az-hub-vpngw --query "ipConfigurations[].publicIPAddress.id"`; check `branch1-nva-nsg` | Regenerate the config (4b) and import it |
-| Tunnels up, BGP not established | os-frr not installed, or BGP disabled | `opnrun 'pkg info -E os-frr'`; **Routing › BGP** | Install os-frr (4a), then enable BGP and apply |
+| Tunnels stay down | Wrong peer IPs, or UDP 500/4500 blocked | Compare the remote addresses in **VPN › IPsec › Connections** with `az network vnet-gateway show -g lab-vng-opn -n az-hub-vpngw --query "ipConfigurations[].publicIPAddress.id"`; check `branch1-nva-nsg` | Regenerate the config (4b) and import it |
+| After the import, no tunnels come up and **Firewall › Rules** is empty | The XML came from an older copy of the template, with legacy IPsec phase 1/phase 2 entries and legacy firewall rules. OPNsense 26.x ignores both | `opnrun "grep -c '<phase1>' /conf/config.xml"` prints more than 0 | Get the current `config-vpn-template.xml`, rerun Step 4b and import again |
+| Tunnels up, BGP not established | os-frr missing, or BGP disabled | `opnrun 'pkg info -E os-frr'`; **Routing › BGP** | Install os-frr (4a), then enable BGP and apply |
 | BGP up, ping fails from the branch | UDR missing, or an OPNsense rule blocks it | Step 2 checkpoint 2; **Firewall › Log Files › Live View** | Reassociate `branch1-UDR` with `vm-subnet`; check the LAN rules |
 | Ping works one way only | Return route missing on OPNsense or in Azure | `opnrun 'netstat -rn -f inet'` shows the spoke prefixes on `ipsec1`/`ipsec2`; Validation 3 | Check BGP on both sides |
 | Web UI unreachable | Your public IP changed | `curl -4 ifconfig.io` vs. the `allow-https` rule in `branch1-nva-nsg` | Update the rule's source IP |
@@ -605,11 +641,11 @@ Expected output: `false`.
 
 ## Challenges
 
-**1. Fail a tunnel.** On OPNsense, disable the first phase 1 entry (**VPN › IPsec › Tunnel Settings**) and apply. Run a continuous ping from a spoke VM to `branch1-vm1` while you do it.
+**1. Fail a tunnel.** Start a two-minute ping from a spoke VM to the branch, `spokerun 'ping -c 120 -W 1 192.168.100.4 | tail -2'`, in one shell. While it runs, disable the first connection on OPNsense (**VPN › IPsec › Connections**, untick *Azure VPN gateway instance 0*) and apply.
 
 <details><summary>What to observe</summary>
 
-One BGP peer drops on the gateway (`list-bgp-peer-status`), the spoke's effective route keeps a single next hop, and the ping continues with at most a few lost packets. Re-enable the tunnel and watch the second path return.
+The ping loses about 25–30 packets, then carries on: that's the BGP hold time (30 seconds in this config). Until it expires, both sides still send over the dead tunnel. In the test run, 120 pings lost 25 in each direction. Then one BGP peer shows `Connecting` on the gateway (`list-bgp-peer-status`), the spoke's effective route keeps a single next hop, and `netstat -rn` on OPNsense moves the spoke prefixes to `ipsec2`. Re-enable the connection and watch the second path return within a minute. With BGP's default 180-second hold time the outage would last about three minutes; [BFD](https://docs.opnsense.org/manual/dynamic_routing.html) is how real networks get it under a second.
 
 </details>
 
@@ -621,7 +657,7 @@ Without touching Azure, the prefix appears in `list-learned-routes` and in the s
 
 </details>
 
-**3. Harden the IPsec policy.** DH group 2 is weak. Apply a custom IPsec/IKE policy on the connection (for example AES-256-GCM with DH group 14) with `az network vpn-connection ipsec-policy add`, then match it on both phase 1 entries in OPNsense.
+**3. Harden the IPsec policy.** DH group 2 is weak. Apply a custom IPsec/IKE policy on the connection (for example AES-256-GCM with DH group 14) with `az network vpn-connection ipsec-policy add`, then match it in OPNsense on both connections (**Proposals**) and both children (**ESP proposals**).
 
 <details><summary>Hint</summary>
 

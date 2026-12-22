@@ -378,205 +378,7 @@
   <syslog>
     <reverse/>
   </syslog>
-  <filter>
-    <rule uuid="5ef531fd-3ca1-4d7c-989b-29bd671b83c9">
-      <type>pass</type>
-      <interface>wan</interface>
-      <ipprotocol>inet</ipprotocol>
-      <statetype>keep state</statetype>
-      <protocol>tcp</protocol>
-      <source>
-        <any>1</any>
-      </source>
-      <destination>
-        <network>wanip</network>
-        <port>443</port>
-      </destination>
-      <updated>
-        <username>root@187.143.37.51</username>
-        <time>1503706250.2226</time>
-        <description>/firewall_rules_edit.php made changes</description>
-      </updated>
-      <created>
-        <username>root@187.143.39.253</username>
-        <time>1502150334.1255</time>
-        <description>/firewall_rules_edit.php made changes</description>
-      </created>
-    </rule>
-    <rule uuid="e3287f52-37d5-4e5b-8033-ed0fe92c0753">
-      <type>pass</type>
-      <interface>lan</interface>
-      <ipprotocol>inet</ipprotocol>
-      <statetype>keep state</statetype>
-      <descr>Allow Azure Loadbalancer Probe - with replyto LAN_GW</descr>
-      <direction>in</direction>
-      <reply-to>LAN_GW</reply-to>
-      <log>1</log>
-      <quick>1</quick>
-      <source>
-        <address>168.63.129.16</address>
-      </source>
-      <destination>
-        <network>lanip</network>
-      </destination>
-      <updated>
-        <username>root@10.0.1.7</username>
-        <time>1636126633.6864</time>
-        <description>/firewall_rules_edit.php made changes</description>
-      </updated>
-      <created>
-        <username>root@10.0.1.7</username>
-        <time>1636125745.8098</time>
-        <description>/firewall_rules_edit.php made changes</description>
-      </created>
-    </rule>
-    <rule uuid="f60688b3-cb82-4492-a995-f60abc9d555a">
-      <type>pass</type>
-      <interface>lan</interface>
-      <ipprotocol>inet</ipprotocol>
-      <statetype>keep state</statetype>
-      <descr>anti-lockout - Dont delete or create rules before this one</descr>
-      <direction>in</direction>
-      <log>1</log>
-      <quick>1</quick>
-      <source>
-        <network>lan</network>
-      </source>
-      <destination>
-        <network>lanip</network>
-      </destination>
-      <updated>
-        <username>root@10.0.1.7</username>
-        <time>1636146222.3734</time>
-        <description>/firewall_rules_edit.php made changes</description>
-      </updated>
-      <created>
-        <username>root@10.0.1.7</username>
-        <time>1636126523.671</time>
-        <description>/firewall_rules_edit.php made changes</description>
-      </created>
-    </rule>
-    <rule uuid="778f017d-8d99-4359-ab80-782c75bed28d">
-      <type>pass</type>
-      <interface>lan</interface>
-      <ipprotocol>inet</ipprotocol>
-      <statetype>keep state</statetype>
-      <descr>Allow Firewall Management Windows-VM-Subnet</descr>
-      <direction>in</direction>
-      <log>1</log>
-      <quick>1</quick>
-      <source>
-        <address>WindowsVMSubnet</address>
-      </source>
-      <destination>
-        <network>lanip</network>
-      </destination>
-      <updated>
-        <username>root@10.0.1.7</username>
-        <time>1650569687.4794</time>
-        <description>/firewall_rules_edit.php made changes</description>
-      </updated>
-      <created>
-        <username>root@10.0.1.7</username>
-        <time>1650569687.4794</time>
-        <description>/firewall_rules_edit.php made changes</description>
-      </created>
-    </rule>
-    <rule uuid="4ad6b6ab-8765-44a0-9d96-06a7599ff6b3">
-      <type>pass</type>
-      <interface>lan</interface>
-      <ipprotocol>inet</ipprotocol>
-      <statetype>keep state</statetype>
-      <descr>Allow Windows-VM-Subnet Internet Access</descr>
-      <direction>in</direction>
-      <log>1</log>
-      <quick>1</quick>
-      <source>
-        <address>WindowsVMSubnet</address>
-      </source>
-      <destination>
-        <any>1</any>
-      </destination>
-      <updated>
-        <username>root@10.0.1.7</username>
-        <time>1650570771.5832</time>
-        <description>/firewall_rules_edit.php made changes</description>
-      </updated>
-      <created>
-        <username>root@10.0.1.7</username>
-        <time>1650570771.5832</time>
-        <description>/firewall_rules_edit.php made changes</description>
-      </created>
-    </rule>
-    <rule uuid="ced22568-096f-4d93-8719-cb64de9325e0">
-      <type>pass</type>
-      <interface>lan</interface>
-      <ipprotocol>inet</ipprotocol>
-      <statetype>keep state</statetype>
-      <descr>Default allow LAN to any rule</descr>
-      <direction>in</direction>
-      <quick>1</quick>
-      <source>
-        <any>1</any>
-      </source>
-      <destination>
-        <any>1</any>
-      </destination>
-      <updated>
-        <username>root@47.187.101.158</username>
-        <time>1751223974.7271</time>
-        <description>/firewall_rules_edit.php made changes</description>
-      </updated>
-    </rule>
-    <rule uuid="cabf2a19-d40d-4401-acb2-616ca1bf5e70">
-      <type>pass</type>
-      <interface>enc0</interface>
-      <ipprotocol>inet</ipprotocol>
-      <statetype>keep state</statetype>
-      <direction>in</direction>
-      <quick>1</quick>
-      <source>
-        <any>1</any>
-      </source>
-      <destination>
-        <any>1</any>
-      </destination>
-      <updated>
-        <username>root@47.187.101.158</username>
-        <time>1751223947.9478</time>
-        <description>/firewall_rules_edit.php made changes</description>
-      </updated>
-      <created>
-        <username>root@47.187.101.158</username>
-        <time>1751223947.9478</time>
-        <description>/firewall_rules_edit.php made changes</description>
-      </created>
-    </rule>
-    <rule uuid="45884b1b-b470-4c0d-93a4-ebfe0347429f">
-      <type>pass</type>
-      <interface>opt1</interface>
-      <ipprotocol>inet</ipprotocol>
-      <statetype>keep state</statetype>
-      <direction>in</direction>
-      <quick>1</quick>
-      <source>
-        <any>1</any>
-      </source>
-      <destination>
-        <any>1</any>
-      </destination>
-      <updated>
-        <username>root@47.187.101.158</username>
-        <time>1751226059.4494</time>
-        <description>/firewall_rules_edit.php made changes</description>
-      </updated>
-      <created>
-        <username>root@47.187.101.158</username>
-        <time>1751226059.4494</time>
-        <description>/firewall_rules_edit.php made changes</description>
-      </created>
-    </rule>
-  </filter>
+  <filter/>
   <rrd>
     <enable/>
   </rrd>
@@ -628,7 +430,7 @@
     <column_count>2</column_count>
   </widgets>
   <revision>
-    <username>root@47.187.101.158</username>
+    <username>root@192.0.2.10</username>
     <description>/firewall_rules.php made changes</description>
     <time>1751229099.3052</time>
   </revision>
@@ -818,9 +620,581 @@
           </alias>
         </aliases>
       </Alias>
-      <Filter version="1.0.4">
-        <rules/>
-        <snatrules/>
+      <Filter version="1.0.6" description="Firewall rules (new)">
+        <general/>
+        <rules>
+          <rule uuid="afb93f22-ba01-5707-9b65-e74f7137ab4a">
+            <enabled>1</enabled>
+            <statetype>keep</statetype>
+            <state-policy/>
+            <sequence>1</sequence>
+            <action>pass</action>
+            <quick>1</quick>
+            <interfacenot>0</interfacenot>
+            <interface>wan</interface>
+            <received-on-not>0</received-on-not>
+            <received-on/>
+            <direction>in</direction>
+            <ipprotocol>inet</ipprotocol>
+            <protocol>TCP</protocol>
+            <icmptype/>
+            <icmp6type/>
+            <source_net>any</source_net>
+            <source_not>0</source_not>
+            <source_port/>
+            <destination_net>wanip</destination_net>
+            <destination_not>0</destination_not>
+            <destination_port>443</destination_port>
+            <divert-to/>
+            <gateway/>
+            <replyto/>
+            <disablereplyto>0</disablereplyto>
+            <log>0</log>
+            <allowopts>0</allowopts>
+            <nosync>0</nosync>
+            <nopfsync>0</nopfsync>
+            <statetimeout/>
+            <udp-first/>
+            <udp-multiple/>
+            <udp-single/>
+            <max-src-nodes/>
+            <max-src-states/>
+            <max-src-conn/>
+            <max/>
+            <max-src-conn-rate/>
+            <max-src-conn-rates/>
+            <max-pkt-rate-number/>
+            <max-pkt-rate-seconds/>
+            <overload/>
+            <adaptivestart/>
+            <adaptiveend/>
+            <prio/>
+            <set-prio/>
+            <set-prio-low/>
+            <tag/>
+            <tagged/>
+            <tcpflags1/>
+            <tcpflags2/>
+            <tcpflags_any>0</tcpflags_any>
+            <categories/>
+            <sched/>
+            <tos/>
+            <shaper1/>
+            <shaper2/>
+            <description>Allow the web UI (HTTPS) on WAN; the Azure NSG limits it to your IP</description>
+            <audit/>
+          </rule>
+          <rule uuid="4cd4d050-20dc-5a0f-adcc-c89d44b75c81">
+            <enabled>1</enabled>
+            <statetype>keep</statetype>
+            <state-policy/>
+            <sequence>11</sequence>
+            <action>pass</action>
+            <quick>1</quick>
+            <interfacenot>0</interfacenot>
+            <interface>lan</interface>
+            <received-on-not>0</received-on-not>
+            <received-on/>
+            <direction>in</direction>
+            <ipprotocol>inet</ipprotocol>
+            <protocol>any</protocol>
+            <icmptype/>
+            <icmp6type/>
+            <source_net>168.63.129.16</source_net>
+            <source_not>0</source_not>
+            <source_port/>
+            <destination_net>lanip</destination_net>
+            <destination_not>0</destination_not>
+            <destination_port/>
+            <divert-to/>
+            <gateway/>
+            <replyto>LAN_GW</replyto>
+            <disablereplyto>0</disablereplyto>
+            <log>1</log>
+            <allowopts>0</allowopts>
+            <nosync>0</nosync>
+            <nopfsync>0</nopfsync>
+            <statetimeout/>
+            <udp-first/>
+            <udp-multiple/>
+            <udp-single/>
+            <max-src-nodes/>
+            <max-src-states/>
+            <max-src-conn/>
+            <max/>
+            <max-src-conn-rate/>
+            <max-src-conn-rates/>
+            <max-pkt-rate-number/>
+            <max-pkt-rate-seconds/>
+            <overload/>
+            <adaptivestart/>
+            <adaptiveend/>
+            <prio/>
+            <set-prio/>
+            <set-prio-low/>
+            <tag/>
+            <tagged/>
+            <tcpflags1/>
+            <tcpflags2/>
+            <tcpflags_any>0</tcpflags_any>
+            <categories/>
+            <sched/>
+            <tos/>
+            <shaper1/>
+            <shaper2/>
+            <description>Allow Azure Loadbalancer Probe - with replyto LAN_GW</description>
+            <audit/>
+          </rule>
+          <rule uuid="bf38b2f7-c2c8-53ec-ba9f-6d70ef9b2ae3">
+            <enabled>1</enabled>
+            <statetype>keep</statetype>
+            <state-policy/>
+            <sequence>21</sequence>
+            <action>pass</action>
+            <quick>1</quick>
+            <interfacenot>0</interfacenot>
+            <interface>lan</interface>
+            <received-on-not>0</received-on-not>
+            <received-on/>
+            <direction>in</direction>
+            <ipprotocol>inet</ipprotocol>
+            <protocol>any</protocol>
+            <icmptype/>
+            <icmp6type/>
+            <source_net>lan</source_net>
+            <source_not>0</source_not>
+            <source_port/>
+            <destination_net>lanip</destination_net>
+            <destination_not>0</destination_not>
+            <destination_port/>
+            <divert-to/>
+            <gateway/>
+            <replyto/>
+            <disablereplyto>0</disablereplyto>
+            <log>1</log>
+            <allowopts>0</allowopts>
+            <nosync>0</nosync>
+            <nopfsync>0</nopfsync>
+            <statetimeout/>
+            <udp-first/>
+            <udp-multiple/>
+            <udp-single/>
+            <max-src-nodes/>
+            <max-src-states/>
+            <max-src-conn/>
+            <max/>
+            <max-src-conn-rate/>
+            <max-src-conn-rates/>
+            <max-pkt-rate-number/>
+            <max-pkt-rate-seconds/>
+            <overload/>
+            <adaptivestart/>
+            <adaptiveend/>
+            <prio/>
+            <set-prio/>
+            <set-prio-low/>
+            <tag/>
+            <tagged/>
+            <tcpflags1/>
+            <tcpflags2/>
+            <tcpflags_any>0</tcpflags_any>
+            <categories/>
+            <sched/>
+            <tos/>
+            <shaper1/>
+            <shaper2/>
+            <description>anti-lockout - Dont delete or create rules before this one</description>
+            <audit/>
+          </rule>
+          <rule uuid="cb6d4fd6-0fb4-5d44-8ecf-2a8c6f97d5b3">
+            <enabled>1</enabled>
+            <statetype>keep</statetype>
+            <state-policy/>
+            <sequence>31</sequence>
+            <action>pass</action>
+            <quick>1</quick>
+            <interfacenot>0</interfacenot>
+            <interface>lan</interface>
+            <received-on-not>0</received-on-not>
+            <received-on/>
+            <direction>in</direction>
+            <ipprotocol>inet</ipprotocol>
+            <protocol>any</protocol>
+            <icmptype/>
+            <icmp6type/>
+            <source_net>WindowsVMSubnet</source_net>
+            <source_not>0</source_not>
+            <source_port/>
+            <destination_net>lanip</destination_net>
+            <destination_not>0</destination_not>
+            <destination_port/>
+            <divert-to/>
+            <gateway/>
+            <replyto/>
+            <disablereplyto>0</disablereplyto>
+            <log>1</log>
+            <allowopts>0</allowopts>
+            <nosync>0</nosync>
+            <nopfsync>0</nopfsync>
+            <statetimeout/>
+            <udp-first/>
+            <udp-multiple/>
+            <udp-single/>
+            <max-src-nodes/>
+            <max-src-states/>
+            <max-src-conn/>
+            <max/>
+            <max-src-conn-rate/>
+            <max-src-conn-rates/>
+            <max-pkt-rate-number/>
+            <max-pkt-rate-seconds/>
+            <overload/>
+            <adaptivestart/>
+            <adaptiveend/>
+            <prio/>
+            <set-prio/>
+            <set-prio-low/>
+            <tag/>
+            <tagged/>
+            <tcpflags1/>
+            <tcpflags2/>
+            <tcpflags_any>0</tcpflags_any>
+            <categories/>
+            <sched/>
+            <tos/>
+            <shaper1/>
+            <shaper2/>
+            <description>Allow Firewall Management Windows-VM-Subnet</description>
+            <audit/>
+          </rule>
+          <rule uuid="f419f080-2fb1-531b-8816-4cd17b8f8e86">
+            <enabled>1</enabled>
+            <statetype>keep</statetype>
+            <state-policy/>
+            <sequence>41</sequence>
+            <action>pass</action>
+            <quick>1</quick>
+            <interfacenot>0</interfacenot>
+            <interface>lan</interface>
+            <received-on-not>0</received-on-not>
+            <received-on/>
+            <direction>in</direction>
+            <ipprotocol>inet</ipprotocol>
+            <protocol>any</protocol>
+            <icmptype/>
+            <icmp6type/>
+            <source_net>WindowsVMSubnet</source_net>
+            <source_not>0</source_not>
+            <source_port/>
+            <destination_net>any</destination_net>
+            <destination_not>0</destination_not>
+            <destination_port/>
+            <divert-to/>
+            <gateway/>
+            <replyto/>
+            <disablereplyto>0</disablereplyto>
+            <log>1</log>
+            <allowopts>0</allowopts>
+            <nosync>0</nosync>
+            <nopfsync>0</nopfsync>
+            <statetimeout/>
+            <udp-first/>
+            <udp-multiple/>
+            <udp-single/>
+            <max-src-nodes/>
+            <max-src-states/>
+            <max-src-conn/>
+            <max/>
+            <max-src-conn-rate/>
+            <max-src-conn-rates/>
+            <max-pkt-rate-number/>
+            <max-pkt-rate-seconds/>
+            <overload/>
+            <adaptivestart/>
+            <adaptiveend/>
+            <prio/>
+            <set-prio/>
+            <set-prio-low/>
+            <tag/>
+            <tagged/>
+            <tcpflags1/>
+            <tcpflags2/>
+            <tcpflags_any>0</tcpflags_any>
+            <categories/>
+            <sched/>
+            <tos/>
+            <shaper1/>
+            <shaper2/>
+            <description>Allow Windows-VM-Subnet Internet Access</description>
+            <audit/>
+          </rule>
+          <rule uuid="738848dd-2ec9-5bda-89ad-16bc69388f4a">
+            <enabled>1</enabled>
+            <statetype>keep</statetype>
+            <state-policy/>
+            <sequence>51</sequence>
+            <action>pass</action>
+            <quick>1</quick>
+            <interfacenot>0</interfacenot>
+            <interface>lan</interface>
+            <received-on-not>0</received-on-not>
+            <received-on/>
+            <direction>in</direction>
+            <ipprotocol>inet</ipprotocol>
+            <protocol>any</protocol>
+            <icmptype/>
+            <icmp6type/>
+            <source_net>any</source_net>
+            <source_not>0</source_not>
+            <source_port/>
+            <destination_net>any</destination_net>
+            <destination_not>0</destination_not>
+            <destination_port/>
+            <divert-to/>
+            <gateway/>
+            <replyto/>
+            <disablereplyto>0</disablereplyto>
+            <log>0</log>
+            <allowopts>0</allowopts>
+            <nosync>0</nosync>
+            <nopfsync>0</nopfsync>
+            <statetimeout/>
+            <udp-first/>
+            <udp-multiple/>
+            <udp-single/>
+            <max-src-nodes/>
+            <max-src-states/>
+            <max-src-conn/>
+            <max/>
+            <max-src-conn-rate/>
+            <max-src-conn-rates/>
+            <max-pkt-rate-number/>
+            <max-pkt-rate-seconds/>
+            <overload/>
+            <adaptivestart/>
+            <adaptiveend/>
+            <prio/>
+            <set-prio/>
+            <set-prio-low/>
+            <tag/>
+            <tagged/>
+            <tcpflags1/>
+            <tcpflags2/>
+            <tcpflags_any>0</tcpflags_any>
+            <categories/>
+            <sched/>
+            <tos/>
+            <shaper1/>
+            <shaper2/>
+            <description>Default allow LAN to any rule (any source: the branch VM is in vm-subnet, not LAN net)</description>
+            <audit/>
+          </rule>
+          <rule uuid="c11778f0-e760-5f09-ac23-cd4ba8a184db">
+            <enabled>1</enabled>
+            <statetype>keep</statetype>
+            <state-policy/>
+            <sequence>61</sequence>
+            <action>pass</action>
+            <quick>1</quick>
+            <interfacenot>0</interfacenot>
+            <interface>enc0</interface>
+            <received-on-not>0</received-on-not>
+            <received-on/>
+            <direction>in</direction>
+            <ipprotocol>inet</ipprotocol>
+            <protocol>any</protocol>
+            <icmptype/>
+            <icmp6type/>
+            <source_net>any</source_net>
+            <source_not>0</source_not>
+            <source_port/>
+            <destination_net>any</destination_net>
+            <destination_not>0</destination_not>
+            <destination_port/>
+            <divert-to/>
+            <gateway/>
+            <replyto/>
+            <disablereplyto>0</disablereplyto>
+            <log>0</log>
+            <allowopts>0</allowopts>
+            <nosync>0</nosync>
+            <nopfsync>0</nopfsync>
+            <statetimeout/>
+            <udp-first/>
+            <udp-multiple/>
+            <udp-single/>
+            <max-src-nodes/>
+            <max-src-states/>
+            <max-src-conn/>
+            <max/>
+            <max-src-conn-rate/>
+            <max-src-conn-rates/>
+            <max-pkt-rate-number/>
+            <max-pkt-rate-seconds/>
+            <overload/>
+            <adaptivestart/>
+            <adaptiveend/>
+            <prio/>
+            <set-prio/>
+            <set-prio-low/>
+            <tag/>
+            <tagged/>
+            <tcpflags1/>
+            <tcpflags2/>
+            <tcpflags_any>0</tcpflags_any>
+            <categories/>
+            <sched/>
+            <tos/>
+            <shaper1/>
+            <shaper2/>
+            <description>Allow traffic that arrives over the IPsec tunnels</description>
+            <audit/>
+          </rule>
+          <rule uuid="7e4ebccc-cc51-512a-9be8-0a3fb6f8c356">
+            <enabled>1</enabled>
+            <statetype>keep</statetype>
+            <state-policy/>
+            <sequence>71</sequence>
+            <action>pass</action>
+            <quick>1</quick>
+            <interfacenot>0</interfacenot>
+            <interface>opt1</interface>
+            <received-on-not>0</received-on-not>
+            <received-on/>
+            <direction>in</direction>
+            <ipprotocol>inet</ipprotocol>
+            <protocol>any</protocol>
+            <icmptype/>
+            <icmp6type/>
+            <source_net>any</source_net>
+            <source_not>0</source_not>
+            <source_port/>
+            <destination_net>any</destination_net>
+            <destination_not>0</destination_not>
+            <destination_port/>
+            <divert-to/>
+            <gateway/>
+            <replyto/>
+            <disablereplyto>0</disablereplyto>
+            <log>0</log>
+            <allowopts>0</allowopts>
+            <nosync>0</nosync>
+            <nopfsync>0</nopfsync>
+            <statetimeout/>
+            <udp-first/>
+            <udp-multiple/>
+            <udp-single/>
+            <max-src-nodes/>
+            <max-src-states/>
+            <max-src-conn/>
+            <max/>
+            <max-src-conn-rate/>
+            <max-src-conn-rates/>
+            <max-pkt-rate-number/>
+            <max-pkt-rate-seconds/>
+            <overload/>
+            <adaptivestart/>
+            <adaptiveend/>
+            <prio/>
+            <set-prio/>
+            <set-prio-low/>
+            <tag/>
+            <tagged/>
+            <tcpflags1/>
+            <tcpflags2/>
+            <tcpflags_any>0</tcpflags_any>
+            <categories/>
+            <sched/>
+            <tos/>
+            <shaper1/>
+            <shaper2/>
+            <description>Allow traffic to the BGP loopback (169.254.0.1)</description>
+            <audit/>
+          </rule>
+        </rules>
+        <snatrules>
+          <rule uuid="dc2af235-b716-5d8e-ab9f-4904a75b8174">
+            <enabled>1</enabled>
+            <nonat>0</nonat>
+            <nosync>0</nosync>
+            <sequence>1</sequence>
+            <interface>wan</interface>
+            <ipprotocol>inet</ipprotocol>
+            <protocol>udp</protocol>
+            <source_net>127.0.0.0/8</source_net>
+            <source_not>0</source_not>
+            <source_port/>
+            <destination_net>any</destination_net>
+            <destination_not>0</destination_not>
+            <destination_port>500</destination_port>
+            <target/>
+            <target_port/>
+            <poolopts/>
+            <poolopts_sourcehashkey/>
+            <staticnatport>1</staticnatport>
+            <log>0</log>
+            <categories/>
+            <tag/>
+            <tagged/>
+            <endpoint-independent>0</endpoint-independent>
+            <description>Auto created rule for ISAKMP - localhost -&gt; WAN</description>
+            <audit/>
+          </rule>
+          <rule uuid="dabb1340-4c4c-53c0-8857-b3eab290d1db">
+            <enabled>1</enabled>
+            <nonat>0</nonat>
+            <nosync>0</nosync>
+            <sequence>11</sequence>
+            <interface>wan</interface>
+            <ipprotocol>inet</ipprotocol>
+            <protocol>any</protocol>
+            <source_net>127.0.0.0/8</source_net>
+            <source_not>0</source_not>
+            <source_port/>
+            <destination_net>any</destination_net>
+            <destination_not>0</destination_not>
+            <destination_port/>
+            <target/>
+            <target_port/>
+            <poolopts/>
+            <poolopts_sourcehashkey/>
+            <staticnatport>0</staticnatport>
+            <log>0</log>
+            <categories/>
+            <tag/>
+            <tagged/>
+            <endpoint-independent>0</endpoint-independent>
+            <description>Auto created rule - localhost -&gt; WAN</description>
+            <audit/>
+          </rule>
+          <rule uuid="9e3dc08e-a238-5e85-9031-481763bb7944">
+            <enabled>1</enabled>
+            <nonat>0</nonat>
+            <nosync>0</nosync>
+            <sequence>21</sequence>
+            <interface>wan</interface>
+            <ipprotocol>inet</ipprotocol>
+            <protocol>any</protocol>
+            <source_net>WindowsVMSubnet</source_net>
+            <source_not>0</source_not>
+            <source_port/>
+            <destination_net>any</destination_net>
+            <destination_not>0</destination_not>
+            <destination_port/>
+            <target>wanip</target>
+            <target_port/>
+            <poolopts/>
+            <poolopts_sourcehashkey/>
+            <staticnatport>0</staticnatport>
+            <log>0</log>
+            <categories/>
+            <tag/>
+            <tagged/>
+            <endpoint-independent>0</endpoint-independent>
+            <description>NAT Windows-VM-Subnet</description>
+            <audit/>
+          </rule>
+        </snatrules>
         <npt/>
         <onetoone/>
       </Filter>
@@ -870,16 +1244,173 @@
         </general>
       </ctrl_agent>
     </Kea>
-    <Swanctl version="1.0.0">
-      <Connections/>
-      <locals/>
-      <remotes/>
-      <children/>
+    <Swanctl version="1.0.0" description="IPsec connections">
+      <Connections>
+        <Connection uuid="2d793b03-7a0e-4ad9-8dab-52b59e421067">
+          <enabled>1</enabled>
+          <proposals>aes256-sha256-modp1024</proposals>
+          <unique>no</unique>
+          <aggressive>0</aggressive>
+          <version>2</version>
+          <mobike>1</mobike>
+          <local_addrs/>
+          <local_port/>
+          <remote_addrs>a.a.a.a</remote_addrs>
+          <remote_port/>
+          <encap>0</encap>
+          <reauth_time/>
+          <rekey_time/>
+          <over_time/>
+          <dpd_delay/>
+          <dpd_timeout/>
+          <pools/>
+          <send_certreq>1</send_certreq>
+          <send_cert/>
+          <keyingtries/>
+          <description>Azure VPN gateway instance 0</description>
+        </Connection>
+        <Connection uuid="659cc01a-5c60-4595-a6a1-f52140aabfd8">
+          <enabled>1</enabled>
+          <proposals>aes256-sha256-modp1024</proposals>
+          <unique>no</unique>
+          <aggressive>0</aggressive>
+          <version>2</version>
+          <mobike>1</mobike>
+          <local_addrs/>
+          <local_port/>
+          <remote_addrs>b.b.b.b</remote_addrs>
+          <remote_port/>
+          <encap>0</encap>
+          <reauth_time/>
+          <rekey_time/>
+          <over_time/>
+          <dpd_delay/>
+          <dpd_timeout/>
+          <pools/>
+          <send_certreq>1</send_certreq>
+          <send_cert/>
+          <keyingtries/>
+          <description>Azure VPN gateway instance 1</description>
+        </Connection>
+      </Connections>
+      <locals>
+        <local uuid="cdd737b6-4974-401a-bcdc-d6bfb9948f97">
+          <enabled>1</enabled>
+          <connection>2d793b03-7a0e-4ad9-8dab-52b59e421067</connection>
+          <round>0</round>
+          <auth>psk</auth>
+          <id>c.c.c.c</id>
+          <eap_id/>
+          <certs/>
+          <pubkeys/>
+          <description/>
+        </local>
+        <local uuid="64f496ff-45fa-4a53-9854-1e5e37471fee">
+          <enabled>1</enabled>
+          <connection>659cc01a-5c60-4595-a6a1-f52140aabfd8</connection>
+          <round>0</round>
+          <auth>psk</auth>
+          <id>c.c.c.c</id>
+          <eap_id/>
+          <certs/>
+          <pubkeys/>
+          <description/>
+        </local>
+      </locals>
+      <remotes>
+        <remote uuid="88ee62a7-efd7-4778-8de1-7e2752d964ff">
+          <enabled>1</enabled>
+          <connection>2d793b03-7a0e-4ad9-8dab-52b59e421067</connection>
+          <round>0</round>
+          <auth>psk</auth>
+          <id>a.a.a.a</id>
+          <eap_id/>
+          <groups/>
+          <certs/>
+          <cacerts/>
+          <pubkeys/>
+          <description/>
+        </remote>
+        <remote uuid="24027b7c-6a75-4bc7-9c60-c8d3d7450c9c">
+          <enabled>1</enabled>
+          <connection>659cc01a-5c60-4595-a6a1-f52140aabfd8</connection>
+          <round>0</round>
+          <auth>psk</auth>
+          <id>b.b.b.b</id>
+          <eap_id/>
+          <groups/>
+          <certs/>
+          <cacerts/>
+          <pubkeys/>
+          <description/>
+        </remote>
+      </remotes>
+      <children>
+        <child uuid="af41d316-39eb-44d7-8a51-c0ef0f37084b">
+          <enabled>1</enabled>
+          <connection>2d793b03-7a0e-4ad9-8dab-52b59e421067</connection>
+          <reqid>1</reqid>
+          <esp_proposals>aes256-sha256</esp_proposals>
+          <sha256_96>0</sha256_96>
+          <start_action>start</start_action>
+          <close_action>none</close_action>
+          <dpd_action>clear</dpd_action>
+          <mode>tunnel</mode>
+          <policies>0</policies>
+          <local_ts>0.0.0.0/0</local_ts>
+          <remote_ts>0.0.0.0/0</remote_ts>
+          <rekey_time>3600</rekey_time>
+          <replay_window/>
+          <description>Route-based (VTI ipsec1)</description>
+        </child>
+        <child uuid="c9000ca9-4446-452c-a27e-afdb80d4ff7c">
+          <enabled>1</enabled>
+          <connection>659cc01a-5c60-4595-a6a1-f52140aabfd8</connection>
+          <reqid>2</reqid>
+          <esp_proposals>aes256-sha256</esp_proposals>
+          <sha256_96>0</sha256_96>
+          <start_action>start</start_action>
+          <close_action>none</close_action>
+          <dpd_action>clear</dpd_action>
+          <mode>tunnel</mode>
+          <policies>0</policies>
+          <local_ts>0.0.0.0/0</local_ts>
+          <remote_ts>0.0.0.0/0</remote_ts>
+          <rekey_time>3600</rekey_time>
+          <replay_window/>
+          <description>Route-based (VTI ipsec2)</description>
+        </child>
+      </children>
       <Pools/>
-      <VTIs/>
+      <VTIs>
+        <VTI uuid="04fbebad-bcf2-47b6-be4d-0bbe64205a39">
+          <enabled>1</enabled>
+          <reqid>1</reqid>
+          <local>d.d.d.d</local>
+          <remote>a.a.a.a</remote>
+          <tunnel_local>169.254.21.0</tunnel_local>
+          <tunnel_remote>169.254.21.1</tunnel_remote>
+          <tunnel_local2/>
+          <tunnel_remote2/>
+          <skip_fw>0</skip_fw>
+          <description>VTI to Azure VPN gateway instance 0</description>
+        </VTI>
+        <VTI uuid="ef47bf5f-4e23-4b20-a07f-fed420579b6d">
+          <enabled>1</enabled>
+          <reqid>2</reqid>
+          <local>d.d.d.d</local>
+          <remote>b.b.b.b</remote>
+          <tunnel_local>169.254.21.3</tunnel_local>
+          <tunnel_remote>169.254.21.2</tunnel_remote>
+          <tunnel_local2/>
+          <tunnel_remote2/>
+          <skip_fw>0</skip_fw>
+          <description>VTI to Azure VPN gateway instance 1</description>
+        </VTI>
+      </VTIs>
       <SPDs/>
     </Swanctl>
-    <IPsec version="1.0.4">
+    <IPsec version="1.0.6" description="IPsec settings">
       <general>
         <enabled/>
         <preferred_oldsa>0</preferred_oldsa>
@@ -903,6 +1434,8 @@
         <retransmit_base/>
         <retransmit_jitter/>
         <retransmit_limit/>
+        <reqid_base/>
+        <retry_initiate_interval>30</retry_initiate_interval>
         <syslog>
           <daemon>
             <ike_name>1</ike_name>
@@ -952,7 +1485,22 @@
         </plugins>
       </charon>
       <keyPairs/>
-      <preSharedKeys/>
+      <preSharedKeys>
+        <preSharedKey uuid="593fa1c0-abe0-4374-beac-34b3e2edea4d">
+          <ident>c.c.c.c</ident>
+          <remote_ident>a.a.a.a</remote_ident>
+          <keyType>PSK</keyType>
+          <Key>__VPN_PSK__</Key>
+          <description>Azure VPN gateway instance 0</description>
+        </preSharedKey>
+        <preSharedKey uuid="a20b28a0-e497-4c9d-9c3e-ce508093173a">
+          <ident>c.c.c.c</ident>
+          <remote_ident>b.b.b.b</remote_ident>
+          <keyType>PSK</keyType>
+          <Key>__VPN_PSK__</Key>
+          <description>Azure VPN gateway instance 1</description>
+        </preSharedKey>
+      </preSharedKeys>
     </IPsec>
     <wireguard>
       <general version="0.0.1">
@@ -1048,9 +1596,9 @@
             <rrclient>0</rrclient>
             <soft_reconfiguration_inbound>0</soft_reconfiguration_inbound>
             <bfd>0</bfd>
-            <keepalive/>
-            <holddown/>
-            <connecttimer/>
+            <keepalive>10</keepalive>
+            <holddown>30</holddown>
+            <connecttimer>10</connecttimer>
             <defaultoriginate>0</defaultoriginate>
             <asoverride>0</asoverride>
             <allowas_in/>
@@ -1080,9 +1628,9 @@
             <rrclient>0</rrclient>
             <soft_reconfiguration_inbound>0</soft_reconfiguration_inbound>
             <bfd>0</bfd>
-            <keepalive/>
-            <holddown/>
-            <connecttimer/>
+            <keepalive>10</keepalive>
+            <holddown>30</holddown>
+            <connecttimer>10</connecttimer>
             <defaultoriginate>0</defaultoriginate>
             <asoverride>0</asoverride>
             <allowas_in/>
@@ -1446,71 +1994,6 @@
   </ppps>
   <nat>
     <outbound>
-      <rule>
-        <interface>wan</interface>
-        <source>
-          <network>127.0.0.0/8</network>
-        </source>
-        <dstport>500</dstport>
-        <target/>
-        <destination>
-          <any>1</any>
-        </destination>
-        <staticnatport>1</staticnatport>
-        <descr>Auto created rule for ISAKMP - localhost -&gt; WAN</descr>
-        <created>
-          <username>root@172.15.1.5</username>
-          <time>1501701582.0056</time>
-          <description>/firewall_nat_out.php made changes</description>
-        </created>
-      </rule>
-      <rule>
-        <interface>wan</interface>
-        <source>
-          <network>127.0.0.0/8</network>
-        </source>
-        <sourceport/>
-        <target/>
-        <destination>
-          <any>1</any>
-        </destination>
-        <natport/>
-        <descr>Auto created rule - localhost -&gt; WAN</descr>
-        <created>
-          <username>root@172.15.1.5</username>
-          <time>1501701582.0057</time>
-          <description>/firewall_nat_out.php made changes</description>
-        </created>
-        <dstport/>
-      </rule>
-      <rule>
-        <source>
-          <network>WindowsVMSubnet</network>
-        </source>
-        <destination>
-          <any>1</any>
-        </destination>
-        <descr>NAT Windows-VM-Subnet</descr>
-        <category/>
-        <interface>wan</interface>
-        <tag/>
-        <tagged/>
-        <poolopts/>
-        <poolopts_sourcehashkey/>
-        <ipprotocol>inet</ipprotocol>
-        <created>
-          <username>root@10.0.1.7</username>
-          <time>1650569929.4325</time>
-          <description>/firewall_nat_out_edit.php made changes</description>
-        </created>
-        <target>wanip</target>
-        <sourceport/>
-        <updated>
-          <username>root@10.0.1.7</username>
-          <time>1650570006.9471</time>
-          <description>/firewall_nat_out_edit.php made changes</description>
-        </updated>
-      </rule>
       <mode>hybrid</mode>
     </outbound>
   </nat>
@@ -1606,74 +2089,6 @@
   <ifgroups version="1.0.0"/>
   <ca/>
   <ipsec>
-    <phase1>
-      <iketype>ikev2</iketype>
-      <interface>wan</interface>
-      <protocol>inet</protocol>
-      <myid_type>address</myid_type>
-      <myid_data>c.c.c.c</myid_data>
-      <peerid_type>peeraddress</peerid_type>
-      <encryption-algorithm>
-        <name>aes</name>
-        <keylen>256</keylen>
-      </encryption-algorithm>
-      <pre-shared-key>__VPN_PSK__</pre-shared-key>
-      <authentication_method>pre_shared_key</authentication_method>
-      <nat_traversal>on</nat_traversal>
-      <dhgroup>2</dhgroup>
-      <hash-algorithm>sha256</hash-algorithm>
-      <noinstallpolicy>1</noinstallpolicy>
-      <private-key/>
-      <remote-gateway>a.a.a.a</remote-gateway>
-      <ikeid>1</ikeid>
-    </phase1>
-    <phase1>
-      <iketype>ikev2</iketype>
-      <interface>wan</interface>
-      <protocol>inet</protocol>
-      <myid_type>address</myid_type>
-      <myid_data>c.c.c.c</myid_data>
-      <peerid_type>peeraddress</peerid_type>
-      <encryption-algorithm>
-        <name>aes</name>
-        <keylen>256</keylen>
-      </encryption-algorithm>
-      <pre-shared-key>__VPN_PSK__</pre-shared-key>
-      <authentication_method>pre_shared_key</authentication_method>
-      <nat_traversal>on</nat_traversal>
-      <dhgroup>2</dhgroup>
-      <hash-algorithm>sha256</hash-algorithm>
-      <noinstallpolicy>1</noinstallpolicy>
-      <private-key/>
-      <remote-gateway>b.b.b.b</remote-gateway>
-      <ikeid>2</ikeid>
-    </phase1>
-    <phase2>
-      <ikeid>1</ikeid>
-      <uniqid>686185a1b4ade</uniqid>
-      <mode>route-based</mode>
-      <protocol>esp</protocol>
-      <tunnel_local>169.254.0.2</tunnel_local>
-      <tunnel_remote>169.254.21.1</tunnel_remote>
-      <encryption-algorithm-option>
-        <name>aes256</name>
-      </encryption-algorithm-option>
-      <hash-algorithm-option>hmac_sha256</hash-algorithm-option>
-      <reqid>1</reqid>
-    </phase2>
-    <phase2>
-      <ikeid>2</ikeid>
-      <uniqid>6861860b0a096</uniqid>
-      <mode>route-based</mode>
-      <protocol>esp</protocol>
-      <tunnel_local>169.254.0.3</tunnel_local>
-      <tunnel_remote>169.254.21.2</tunnel_remote>
-      <encryption-algorithm-option>
-        <name>aes256</name>
-      </encryption-algorithm-option>
-      <hash-algorithm-option>hmac_sha256</hash-algorithm-option>
-      <reqid>2</reqid>
-    </phase2>
     <enable>1</enable>
     <client/>
   </ipsec>

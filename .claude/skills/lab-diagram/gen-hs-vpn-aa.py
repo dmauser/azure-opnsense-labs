@@ -43,7 +43,7 @@ d.subnet('vm-subnet', '.0/28', 1186, 176, 170, 460, WORK)
 d.icon('networking/Network_Security_Groups.svg', 872, 226, 32, 40, '<b>branch1-nva-nsg</b><br><font color="#5B6B7F">HTTPS from you · IKE</font>')
 d.icon('networking/Route_Tables.svg', 1251, 226, 40, 39, '<b>branch1-UDR</b><br><font color="#5B6B7F">0.0.0.0/0 → LAN</font>')
 d.icon('networking/Public_IP_Addresses.svg', 812, ROW - 20, 50, 40, '<b>Public IP</b><br><font color="#5B6B7F">WAN · hn0</font>')
-d.opnsense(980, ROW, ['OPNsense 26.7', 'branch1-opnnva', 'AS 65100 · lo1 169.254.0.1', 'ipsec1 .0.2 · ipsec2 .0.3'], w=170, h=150)
+d.opnsense(980, ROW, ['OPNsense 26.7', 'branch1-opnnva', 'AS 65100 · lo1 169.254.0.1', 'ipsec1 .21.0 · ipsec2 .21.3'], w=170, h=150)
 d.icon('networking/Network_Interfaces.svg', 1100, ROW - 21, 48, 42, '<b>LAN NIC</b><br><font color="#5B6B7F">hn1</font>')
 d.ubuntu(1290, ROW, 'branch1-vm1', '192.168.100.4')
 d.wire([(862, ROW), (895, ROW)]); d.wire([(1065, ROW), (1100, ROW)])
@@ -66,7 +66,7 @@ d.legend(20, 756, 1360, 140, [
     ]),
     (720, f'<font color="{ORANGE}"><b>╍╍  Branch to spoke</b></font>   <font color="{PURPLE}"><b>━  IPsec tunnels</b></font>', [
         ('A', ORANGE, 'branch1-UDR sends vm-subnet to the OPNsense LAN NIC <font color="#5B6B7F">(Step 2)</font>'),
-        ('B', ORANGE, 'BGP routes for 10.0.x.0/24 point into ipsec1 and ipsec2 <font color="#5B6B7F">(Step 4)</font>'),
+        ('B', ORANGE, 'BGP learns 10.0.x.0/24 over ipsec1 and ipsec2; the kernel uses one at a time <font color="#5B6B7F">(Step 4)</font>'),
         ('C', ORANGE, 'The hub gateway delivers to the spoke over the peering <font color="#5B6B7F">(Step 1)</font>'),
     ]),
 ])
