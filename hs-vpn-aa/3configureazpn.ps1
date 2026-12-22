@@ -25,6 +25,14 @@ function Invoke-AzCli {
     $output
 }
 
+# Probe az without failing: Windows PowerShell 5.1 turns native stderr into a
+# terminating error under $ErrorActionPreference = 'Stop', even with 2>$null.
+function Invoke-AzQuiet {
+    $prev = $ErrorActionPreference
+    $ErrorActionPreference = 'Continue'
+    try { & az @args 2>$null } finally { $ErrorActionPreference = $prev }
+}
+
 if (-not (Get-Command az -ErrorAction SilentlyContinue)) {
     throw 'Azure CLI (az) is not installed or not in PATH.'
 }
@@ -52,7 +60,7 @@ Write-Host "Script started at $startTime"
 Write-Host 'Monitoring hub deployment status...'
 $deadline = (Get-Date).AddMinutes($maxWaitMinutes)
 while ($true) {
-    $status = az deployment group show --name "Hub1-$location" --resource-group $rg --query properties.provisioningState -o tsv 2>$null
+    $status = Invoke-AzQuiet deployment group show --name "Hub1-$location" --resource-group $rg --query properties.provisioningState -o tsv
     if ($LASTEXITCODE -ne 0 -or -not $status) { $status = 'NotFound' }
     Write-Host "  Deployment status: $status"
     if ($status -eq 'Succeeded') { Write-Host 'Hub deployment succeeded.'; break }

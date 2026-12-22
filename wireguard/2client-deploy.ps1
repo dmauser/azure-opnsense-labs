@@ -32,6 +32,14 @@ function Invoke-AzCli {
     $output
 }
 
+# Probe az without failing: Windows PowerShell 5.1 turns native stderr into a
+# terminating error under $ErrorActionPreference = 'Stop', even with 2>$null.
+function Invoke-AzQuiet {
+    $prev = $ErrorActionPreference
+    $ErrorActionPreference = 'Continue'
+    try { & az @args 2>$null } finally { $ErrorActionPreference = $prev }
+}
+
 if (-not (Get-Command az -ErrorAction SilentlyContinue)) {
     throw 'Azure CLI (az) is not installed or not in PATH.'
 }
@@ -101,7 +109,7 @@ Invoke-AzCli network vnet subnet update -g $rg -n $subnet --vnet-name $vnet `
 # (no NSG, no public IP), because empty "" arguments differ between PowerShell 5.1 and 7.
 for ($i = 1; $i -le $VmCount; $i++) {
     $vmName = "wgclient-vm$i"
-    az vm show -g $rg -n $vmName --query name -o tsv 2>$null | Out-Null
+    Invoke-AzQuiet vm show -g $rg -n $vmName --query name -o tsv | Out-Null
     if ($LASTEXITCODE -eq 0) { Write-Host "VM $vmName already exists. Skipping..."; continue }
 
     Write-Host "Creating Ubuntu VM $vmName on the $subnet subnet..."

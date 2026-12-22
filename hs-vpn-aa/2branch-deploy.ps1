@@ -44,6 +44,14 @@ function Invoke-AzCli {
     $output
 }
 
+# Probe az without failing: Windows PowerShell 5.1 turns native stderr into a
+# terminating error under $ErrorActionPreference = 'Stop', even with 2>$null.
+function Invoke-AzQuiet {
+    $prev = $ErrorActionPreference
+    $ErrorActionPreference = 'Continue'
+    try { & az @args 2>$null } finally { $ErrorActionPreference = $prev }
+}
+
 if (-not (Get-Command az -ErrorAction SilentlyContinue)) {
     throw 'Azure CLI (az) is not installed or not in PATH.'
 }
@@ -93,7 +101,7 @@ while ((Invoke-AzCli group exists --name $rg) -ne 'true') {
 $location = Invoke-AzCli group show -n $rg --query location -o tsv
 Write-Host "Waiting for NSG '$location-default-nsg' from the hub deployment..."
 while ($true) {
-    az network nsg show -g $rg -n "$location-default-nsg" --query name -o tsv 2>$null | Out-Null
+    Invoke-AzQuiet network nsg show -g $rg -n "$location-default-nsg" --query name -o tsv | Out-Null
     if ($LASTEXITCODE -eq 0) { break }
     if ((Get-Date) -gt $deadline) { throw "NSG '$location-default-nsg' did not appear within $maxWaitMinutes minutes." }
     Start-Sleep -Seconds 15
@@ -195,7 +203,7 @@ Invoke-AzCli network vnet subnet update --name $existingUntrustedSubnetName --re
 Write-Host "Waiting for $vmName to finish provisioning..."
 Invoke-AzCli vm wait -g $rg -n $vmName --created --timeout 900 -o none
 Write-Host "Enabling boot diagnostics on $vmName..."
-az vm boot-diagnostics enable -g $rg -n $vmName -o none
+Invoke-AzQuiet vm boot-diagnostics enable -g $rg -n $vmName -o none
 if ($LASTEXITCODE -ne 0) { Write-Warning "Could not enable boot diagnostics on $vmName." }
 
 $opnpip = Invoke-AzCli network public-ip show -g $rg -n "$virtualMachineName-PublicIP" --query ipAddress -o tsv

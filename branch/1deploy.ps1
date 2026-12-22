@@ -47,6 +47,14 @@ function Invoke-AzCli {
     $output
 }
 
+# Probe az without failing: Windows PowerShell 5.1 turns native stderr into a
+# terminating error under $ErrorActionPreference = 'Stop', even with 2>$null.
+function Invoke-AzQuiet {
+    $prev = $ErrorActionPreference
+    $ErrorActionPreference = 'Continue'
+    try { & az @args 2>$null } finally { $ErrorActionPreference = $prev }
+}
+
 if (-not (Get-Command az -ErrorAction SilentlyContinue)) {
     throw 'Azure CLI (az) is not installed or not in PATH.'
 }
@@ -125,8 +133,8 @@ try {
     Write-Host "Waiting for $nva1 to accept the FreeBSD image terms..."
     $terms = $null
     for ($i = 0; $i -lt 30; $i++) {
-        $terms = az deployment operation group list -g $rg -n $nva1 `
-            --query "[?contains(properties.targetResource.resourceName || '', 'freebsd-terms-accept')].properties.provisioningState | [0]" -o tsv 2>$null
+        $terms = Invoke-AzQuiet deployment operation group list -g $rg -n $nva1 `
+            --query "[?contains(properties.targetResource.resourceName || '', 'freebsd-terms-accept')].properties.provisioningState | [0]" -o tsv
         if ($terms -eq 'Succeeded') { break }
         Start-Sleep -Seconds 10
     }
@@ -149,7 +157,7 @@ Write-Host 'Waiting for the OPNsense deployments (10-15 minutes)...'
 $deadline = (Get-Date).AddMinutes($maxWaitMinutes)
 foreach ($nva in $nva1, $nva2) {
     while ($true) {
-        $status = az deployment group show --name "$nva-$scenarioOption" -g $rg --query properties.provisioningState -o tsv 2>$null
+        $status = Invoke-AzQuiet deployment group show --name "$nva-$scenarioOption" -g $rg --query properties.provisioningState -o tsv
         if ($LASTEXITCODE -ne 0 -or -not $status) { $status = 'NotFound' }
         Write-Host "  ${nva}: $status"
         if ($status -eq 'Succeeded') { break }
@@ -205,7 +213,7 @@ Invoke-AzCli network vnet subnet update --vnet-name $virtualNetworkName -g $rg -
 # Boot diagnostics (serial console) and a 04:00 UTC auto-shutdown on every VM
 Write-Host "Waiting for $vmname..."
 Invoke-AzCli vm wait -g $rg -n $vmname --created --timeout 900 -o none
-az vm boot-diagnostics enable -g $rg -n $vmname -o none
+Invoke-AzQuiet vm boot-diagnostics enable -g $rg -n $vmname -o none
 if ($LASTEXITCODE -ne 0) { Write-Warning 'Could not enable boot diagnostics.' }
 foreach ($vm in $nva1, $nva2, $vmname) {
     Invoke-AzCli vm auto-shutdown -g $rg --name $vm --time 0400 -o none
