@@ -131,6 +131,8 @@ Expect `activeActive: true`, `asn: 65515` and `apipa: ["169.254.21.1", "169.254.
 - creates an NSG that allows HTTPS only from your public IP, IKE/IPsec (UDP 500 and 4500), and private (RFC 1918) traffic;
 - adds a route table that sends `vm-subnet` traffic to the OPNsense LAN NIC.
 
+Everything opnazure creates (the firewall VM and its disk, NICs and public IP) is tagged `deployedBy: opnazure` and `scenario: TwoNics`: `az resource list -g lab-vng-opn --tag deployedBy=opnazure -o table` lists it.
+
 ✅ **Checkpoint:** you can sign in to OPNsense.
 
 ```bash
