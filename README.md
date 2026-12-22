@@ -58,7 +58,6 @@ Issues that affect almost all of them:
 
 - They use hard-coded shared keys and passwords instead of prompting for them.
 - Except for the Gateway Load Balancer lab, they don't pass `OpnSensePassword`, so OPNsense keeps the template's default password. Change it on first sign-in.
-- Labs that build their hub from [azure-hub-spoke-base-lab](https://github.com/dmauser/azure-hub-spoke-base-lab) (marked *base hub*) fail to create the VPN gateway until that template defaults to `VpnGw1AZ` ([dmauser/azure-hub-spoke-base-lab#1](https://github.com/dmauser/azure-hub-spoke-base-lab/pull/1)).
 
 > These labs are being updated one at a time. See the [roadmap](#roadmap) for the order.
 
