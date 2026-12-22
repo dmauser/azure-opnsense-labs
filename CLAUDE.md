@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What this repo is
 
-Hands-on Azure + OPNsense networking labs. The goal is **learn by doing**. Each top-level folder (`hs-vpn-aa/`, `wireguard/`, `branch/`) is a self-contained lab: numbered bash scripts that call the Azure CLI, a README that walks the learner through it, and diagrams and screenshots in `media/`. There's no build system, no package manager and no test suite. "Running" a lab means deploying real, billable Azure resources.
+Hands-on Azure + OPNsense networking labs. The goal is **learn by doing**. Each top-level folder (`opnsense-101/`, `hs-vpn-aa/`, `wireguard/`, `branch/`) is a self-contained lab: numbered bash scripts that call the Azure CLI, a README that walks the learner through it, and diagrams and screenshots in `media/`. There's no build system, no package manager and no test suite. "Running" a lab means deploying real, billable Azure resources.
 
 ## Rules for every lab
 
