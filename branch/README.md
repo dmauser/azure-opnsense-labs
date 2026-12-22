@@ -112,7 +112,7 @@ Work through [deploy.azcli](deploy.azcli) section by section:
 |---|---|
 | Parameters | Sets region, names and address ranges, asks for your password, and detects your public IP |
 | Resource group and VNet | Creates `lab-opn-branch` and `branch1-vnet` with `main`, `untrusted` and `trusted` subnets |
-| OPNsense NVA1 and NVA2 | Deploys two OPNsense 26.7 firewalls from [opnazure](https://github.com/dmauser/opnazure), with `root` set to your password, then waits (up to 45 minutes) for both to finish, because the next sections change their NICs |
+| OPNsense NVA1 and NVA2 | Deploys two OPNsense 26.7 firewalls from [opnazure](https://github.com/dmauser/opnazure), with `root` set to your password and every resource tagged `deployedBy: opnazure`, then waits (up to 45 minutes) for both to finish, because the next sections change their NICs |
 | NSG | Allows HTTPS only from your IP, IKE/IPsec, and traffic from the VNet; applies it to all three subnets |
 | Load balancer | Creates `branch1-nvalb` with the HA ports rule and TCP 443 probe, and adds both LAN NICs to the backend |
 | Branch VM and UDR | Creates `branch-vm1` and the route table that sends `main` to the load balancer frontend |

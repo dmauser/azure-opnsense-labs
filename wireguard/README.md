@@ -104,6 +104,8 @@ Deallocating the VMs stops their compute charges, but disks, public IPs and the 
 - an NSG that allows HTTPS only from your public IP, WireGuard (UDP 51820) from anywhere, and private traffic;
 - the route table `az-wg-UDR`, sending `vm-subnet` traffic to the OPNsense LAN NIC.
 
+Everything opnazure creates (the firewall VM and its disk, NICs and public IP) is tagged `deployedBy: opnazure` and `scenario: TwoNics`: `az resource list -g lab-wg-nva --tag deployedBy=opnazure -o table` lists it.
+
 It takes 15–20 minutes.
 
 > 🔒 If you run the script in Cloud Shell, the HTTPS rule allows Cloud Shell's IP, not yours. Set `mypip` at the top of the script to the IP you browse from.
