@@ -14,7 +14,7 @@ Every lab must let someone who has never seen it get from an empty subscription 
 6. **Break it on purpose.** Two to four challenges, troubleshooting for what learners actually hit, and a cleanup script.
 7. **Proven.** The lab was deployed end to end, and every checkpoint shows what the tester saw.
 
-[opnsense-101](opnsense-101/) is the reference lab. The project skills in [.claude/skills/](.claude/skills/) apply this standard: `new-lab`, `review-lab`, `test-lab` and `lab-diagram`.
+[opnsense-101](opnsense-101/) is the reference lab. The project skills in [.claude/skills/](.claude/skills/) apply this standard: `new-lab`, `review-lab`, `test-lab`, `lab-diagram` and `lab-screenshots`.
 
 ## Required lab structure
 
@@ -70,6 +70,18 @@ Use lowercase, hyphenated folder names. Don't rename existing folders: blog post
 - **Management access is restricted:** NSG rules for HTTPS or SSH allow only the deployer's public IP. If the IP can't be detected, the script stops; it never falls back to `*`.
 - **No default passwords:** pass the learner's password to `OpnSensePassword` when you deploy [opnazure](https://github.com/dmauser/opnazure).
 - **Cost safety:** every lab documents its cost and ships a cleanup script.
+
+## Screenshot quality (opnsense-101)
+
+This rule is mandatory for [opnsense-101](opnsense-101/); the other labs don't have to meet it yet. The [lab-screenshots](.claude/skills/lab-screenshots/SKILL.md) skill has the capture and check tools.
+
+- **Capture at 2x.** Use a browser device scale factor of 2 (or a 200% display scale), so a dialog 700 CSS pixels wide gives an image about 1,400 pixels wide.
+- **Keep the original pixels.** Save PNG straight from the capture. No JPEG at any stage, no upscaling, no color reduction.
+- **In focus:** every label is sharp at 100% and readable at the 900 pixels GitHub shows. Open every image at both sizes before you commit.
+- **One subject, tightly framed:** crop to the dialog, panel or rows the step is about, at most 1,100 CSS pixels wide. Leave out side menus and empty space.
+- **Hide personal data** (public IPs, account names, subscription IDs) in the page before you capture, or with a solid box. Never blur.
+
+If an image was captured at low resolution, capture it again from a live lab. Resizing can't bring the detail back.
 
 ## Before you open a pull request
 

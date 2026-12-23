@@ -8,7 +8,7 @@ Hands-on Azure + OPNsense networking labs. The goal is **learn by doing**. Each 
 
 ## Rules for every lab
 
-**Mandate:** every lab is learn by doing and easy to follow: an environment check before Step 1, one idea per step with a checkpoint and its exact expected output, Bash and PowerShell, a draw.io diagram with an "Open in draw.io" link under it, break-it challenges, and an end-to-end test. [opnsense-101/](opnsense-101/) is the reference lab, and [CONTRIBUTING.md](CONTRIBUTING.md#the-mandate-learn-by-doing-easy-to-follow) has the full list. Use the project skills in `.claude/skills/`: `new-lab` to scaffold, `review-lab` to check a lab against the standard, `test-lab` to deploy and replay the checkpoints, `lab-diagram` for diagrams.
+**Mandate:** every lab is learn by doing and easy to follow: an environment check before Step 1, one idea per step with a checkpoint and its exact expected output, Bash and PowerShell, a draw.io diagram with an "Open in draw.io" link under it, break-it challenges, and an end-to-end test. [opnsense-101/](opnsense-101/) is the reference lab, and [CONTRIBUTING.md](CONTRIBUTING.md#the-mandate-learn-by-doing-easy-to-follow) has the full list. Use the project skills in `.claude/skills/`: `new-lab` to scaffold, `review-lab` to check a lab against the standard, `test-lab` to deploy and replay the checkpoints, `lab-diagram` for diagrams, `lab-screenshots` for screenshots.
 
 When you create or update a lab, follow [CONTRIBUTING.md](CONTRIBUTING.md) and start from [docs/lab-template.md](docs/lab-template.md):
 
@@ -19,6 +19,7 @@ When you create or update a lab, follow [CONTRIBUTING.md](CONTRIBUTING.md) and s
   - NSG rules for HTTPS or SSH allow only the deployer IP (`mypip`). Fail if it can't be detected; never fall back to `*`.
   - Always pass the learner's password as `OpnSensePassword` to the OPNsense template.
   - Every lab needs a cleanup script.
+- **Screenshots (opnsense-101 only, for now):** use the `lab-screenshots` skill. Every image must be in focus: captured at 2x device scale, lossless PNG, and framed tightly on what the step is about; never JPEG, upscaled or color-reduced. The Chrome extension's screenshots are 1x JPEGs, so don't publish them. See [CONTRIBUTING.md](CONTRIBUTING.md#screenshot-quality-opnsense-101).
 - **Catalog:** add or update the lab in the root `README.md` catalog table.
 - **Don't rename lab folders or scripts.** READMEs and external blog posts download scripts by raw GitHub URL, for example `wireguard/script/wfconfig.sh`.
 
