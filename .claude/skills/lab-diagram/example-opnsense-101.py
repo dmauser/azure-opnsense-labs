@@ -35,7 +35,7 @@ v('<font style="font-size:22px" color="#FFFFFF"><b>OPNsense 101</b></font><font 
 
 # Internet + you
 v('<b>Internet</b>', 'ellipse;shape=cloud;html=1;fillColor=#FFFFFF;strokeColor=#9AA7B8;strokeWidth=1.5;fontSize=14;fontColor=#1B2A41;shadow=1;', 28, 352, 140, 96)
-v('<b>You</b><br><font color="#5B6B7F">browser · web UI :443<br>test client · :8080<br>az CLI · Run Command</font>', 'text;html=1;align=center;verticalAlign=top;fontSize=11;fontColor=#1B2A41;', 28, 456, 140, 66)
+v('<b>You</b><br><font color="#5B6B7F">browser · web UI :443<br>test client · :8080<br>Azure portal · Run command</font>', 'text;html=1;align=center;verticalAlign=top;fontSize=11;fontColor=#1B2A41;', 28, 456, 140, 66)
 
 # Resource group and VNet
 v('', 'rounded=1;arcSize=1;html=1;fillColor=none;strokeColor=#9AA7B8;dashed=1;dashPattern=6 4;strokeWidth=1.5;', 196, 96, 1180, 608)
@@ -84,7 +84,7 @@ v('<font color="#E8710A"><b>Inbound :8080</b></font>', 'text;html=1;align=left;f
 BOT=580
 icon('networking/Network_Security_Groups.svg', 573, BOT, 32, 40, lbl('opn101-nva-nsg','on the WAN and LAN subnets'))
 icon('networking/Route_Tables.svg', 1000, BOT, 40, 39, lbl('opn101-workload-rt','0.0.0.0/0 → 192.168.100.84'))
-icon('networking/Network_Security_Groups.svg', 1205, BOT, 32, 40, lbl('opn101-workload-nsg','default rules + your rules'))
+icon('networking/Network_Security_Groups.svg', 1205, BOT, 32, 40, lbl('opn101-workload-nsg','default rules only'))
 
 # Legend card
 v('', 'rounded=1;arcSize=6;html=1;fillColor=#FFFFFF;strokeColor=#D5DEE8;shadow=1;', 196, 724, 1180, 136)
@@ -98,7 +98,7 @@ step('3', GREEN, 'Source NAT to the WAN address · static route back via LAN_GW 
 v(f'<font color="{ORANGE}"><b>╍╍  Inbound · Step 4</b></font>', 'text;html=1;align=left;fontSize=13;', 800, 732, 400, 22)
 step('A', ORANGE, 'NSG allows TCP 8080 from your IP only <font color="#5B6B7F">(4c)</font>', 800, 758)
 step('B', ORANGE, 'Destination NAT: WAN :8080 → 192.168.100.4:80 <font color="#5B6B7F">(4b)</font>', 800, 786)
-step('C', ORANGE, 'Workload NSG allows TCP 80 · reply returns via the UDR <font color="#5B6B7F">(4c)</font>', 800, 814)
+step('C', ORANGE, 'Delivered to nginx on TCP 80 · reply returns via the UDR <font color="#5B6B7F">(4c)</font>', 800, 814)
 
 xml=('<mxfile host="drawio"><diagram id="opn101" name="OPNsense 101"><mxGraphModel dx="1400" dy="880" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1400" pageHeight="880" math="0" shadow="0"><root><mxCell id="0"/><mxCell id="1" parent="0"/>\n'
      +'\n'.join(cells)+'\n</root></mxGraphModel></diagram></mxfile>\n')
