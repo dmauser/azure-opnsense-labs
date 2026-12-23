@@ -224,6 +224,8 @@ It takes 10–15 minutes.
 
 Keep two browser tabs open from here on: OPNsense and the Azure portal.
 
+> 💡 To keep the text readable, the screenshots show only the part of the page each step uses, and some table columns are hidden. Your lists have a few more columns, such as **Version** and **Gateway**.
+
 <details><summary>Optional: get the IP from the command line</summary>
 
 ```bash
@@ -266,7 +268,7 @@ In the Azure portal:
 2. Go to **Settings › Subnets** and select **+ Associate**.
 3. Choose the virtual network **opn101-vnet** and the subnet **workload**, then select **OK**.
 
-![Associate subnet panel with opn101-vnet and the workload subnet selected](./media/associate-route-table.png)
+<img src="./media/associate-route-table.png" width="584" alt="Associate subnet panel with opn101-vnet and the workload subnet selected">
 
 **Why:** the deployment already created the route `0.0.0.0/0` → `192.168.100.84` (OPNsense's LAN IP), but a route table does nothing until it's associated with a subnet.
 
@@ -314,7 +316,7 @@ In the OPNsense web UI, go to **Firewall › Rules** and select the orange **+**
 | Source | **Single host or Network**, then type `192.168.100.0/28` in the box below it |
 | Destination | any |
 
-![The two halves of the rule form, with interface LAN and source 192.168.100.0/28](./media/lan-rule-form.png)
+![The rule form, with interface LAN and source 192.168.100.0/28](./media/lan-rule-form.png)
 
 Select **Save**, then **Apply** at the bottom of the page.
 
@@ -358,7 +360,7 @@ Go to **Firewall › NAT › Source NAT**. The mode is **Hybrid**: OPNsense keep
 | Destination Address | any |
 | Translate Source IP | WAN address |
 
-![The two halves of the Source NAT form, with interface WAN, source 192.168.100.0/28 and translation to the WAN address](./media/source-nat-form.png)
+![The Source NAT form, with interface WAN, source 192.168.100.0/28 and translation to the WAN address](./media/source-nat-form.png)
 
 Select **Save**, then **Apply**.
 
@@ -591,7 +593,7 @@ In OPNsense, go to **Firewall › NAT › Destination NAT**, select **+** and ad
 | Redirect Target Port | **Single port**, `80` |
 | Firewall rule | Register rule |
 
-![The two halves of the Destination NAT form, from WAN address port 8080 to 192.168.100.4 port 80](./media/destination-nat-form.png)
+![The Destination NAT form, from WAN address port 8080 to 192.168.100.4 port 80](./media/destination-nat-form.png)
 
 Select **Save**, then **Apply**.
 
@@ -652,13 +654,13 @@ The connection enters through OPNsense's WAN NIC, where `opn101-nva-nsg` only al
 | Priority | `301` |
 | Name | `allow-web-8080` |
 
-![Add inbound security rule form with source My IP address, port 8080, TCP and priority 301](./media/nsg-rule.png)
+<img src="./media/nsg-rule.png" width="584" alt="Add inbound security rule form with source My IP address, port 8080, TCP and priority 301">
 
 > 🔒 Never choose **Any** as the source here: that publishes the page to the whole internet.
 
 ✅ **Checkpoint:** after about 30 seconds, reload `http://<OPNsense public IP>:8080`:
 
-![The nginx welcome page](./media/nginx-page.png)
+<img src="./media/nginx-page.png" width="700" alt="The nginx welcome page">
 
 Then read nginx's log with **Run command** on `opn101-vm1`:
 

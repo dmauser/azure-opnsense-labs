@@ -18,6 +18,7 @@ Read the lab's README and every script, then check each item. Report each failur
 - [ ] Two to four **challenges** break something on purpose, with the answer hidden in `<details>`.
 - [ ] Troubleshooting covers the problems learners actually hit (symptom → cause → confirm → fix).
 - [ ] The architecture diagram is a clean draw.io export (see the **lab-diagram** skill) that matches the scripts, with an **Open in draw.io** link and a link to the `.drawio` source under it. Check that the draw.io link loads the diagram.
+- [ ] opnsense-101 only, for now: every screenshot meets the **lab-screenshots** standard (sharp, tightly framed, no personal data) and its `check.py` passes.
 
 ## Structure (CONTRIBUTING.md)
 
